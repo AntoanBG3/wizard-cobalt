@@ -49,12 +49,13 @@ export const setupTunnelHandler = () => {
     tunnelHandler.use((_, __, res, ____) => res.socket.end());
 
 
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         const server = tunnelHandler.listen({
             port: 0,
             host: '127.0.0.1',
             exclusive: true
-        }, () => {
+        }, (error) => {
+            if (error) return reject(error);
             const { port } = server.address();
             console.log(`${Green('[✓]')} internal tunnel handler running on 127.0.0.1:${port}`);
             setTunnelPort(port);

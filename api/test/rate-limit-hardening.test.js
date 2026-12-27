@@ -3,8 +3,10 @@ import { createHmac } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { text } from "node:stream/consumers";
 import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -110,6 +112,31 @@ setTimeout(() => {
 
 after(async () => {
     if (dir) await rm(dir, { recursive: true, force: true });
+});
+
+test("unknown paths lead to the API's address, and a POST without a body is a missing link", async () => {
+    for (const path of ["/some/path", "/https://example.com/watch?v=1"]) {
+        const res = await fetch(`${apiBase}${path}`, { redirect: "manual" });
+        assert.equal(res.status, 302);
+        assert.equal(res.headers.get("location"), "/");
+    }
+
+    // Neither length header, like `curl -X POST`: fetch() would send "Content-Length: 0", which counts as a body.
+    // The API key keeps this out of the counts that the limiter tests below rely on.
+    const socket = connect(Number(new URL(apiBase).port), "127.0.0.1");
+    socket.end([
+        "POST / HTTP/1.1",
+        "Host: 127.0.0.1",
+        "Accept: application/json",
+        "Content-Type: application/json",
+        `Authorization: Api-Key ${TEST_API_KEY}`,
+        `User-Agent: ${TEST_UA}`,
+        "Connection: close",
+        "\r\n",
+    ].join("\r\n"));
+    const answer = await text(socket);
+    assert.match(answer, /^HTTP\/1\.1 400 /);
+    assert.match(answer, /error\.api\.link\.missing/);
 });
 
 test("JWT_EXPIRY parses as integer seconds and rejects legacy string exp tokens", () => {
