@@ -168,7 +168,7 @@ export default function({
         case "video":
             switch (host) {
                 case "bilibili":
-                    params = { type: "merge" };
+                    params = { type: Array.isArray(r.urls) ? "merge" : "proxy" };
                     break;
 
                 case "youtube":

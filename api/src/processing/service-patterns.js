@@ -8,9 +8,9 @@ const reservedInstagramPaths = new Set([
 
 export const testers = {
     "bilibili": pattern =>
-        (pattern.comId?.length <= 12 && pattern.partId?.length <= 3) ||
-        (pattern.comId?.length <= 12 && !pattern.partId) ||
-        pattern.comShortLink?.length <= 16 ||
+        (pattern.comId?.length <= 20 && pattern.partId?.length <= 4) ||
+        (pattern.comId?.length <= 20 && !pattern.partId) ||
+        pattern.comShortLink?.length <= 20 ||
         pattern.tvId?.length <= 24,
 
     "bsky": pattern =>

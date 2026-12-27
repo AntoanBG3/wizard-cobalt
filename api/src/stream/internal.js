@@ -10,6 +10,25 @@ const min = (a, b) => a < b ? a : b;
 
 const serviceNeedsChunks = new Set(["youtube", "vk"]);
 
+// bilibili refuses any request for a separate video or
+// audio stream that doesn't ask for a specific range
+const isBilibiliStream = ({ service, url }) =>
+    service === 'bilibili' && new URL(url).pathname.endsWith('.m4s');
+
+const needsChunks = (streamInfo) =>
+    serviceNeedsChunks.has(streamInfo.service) || isBilibiliStream(streamInfo);
+
+// its servers answer HEAD requests differently from each other,
+// so the size of these streams is taken from a tiny range instead
+const getSizeRequest = (streamInfo) => isBilibiliStream(streamInfo)
+    ? { method: 'GET', headers: { range: 'bytes=0-0' } }
+    : { method: 'HEAD' };
+
+const parseSize = (status, contentLength, contentRange) => {
+    if (status === 200) return Number(contentLength);
+    if (status === 206) return Number(/\/(\d+)$/.exec(contentRange)?.[1]);
+}
+
 // All segments of an HLS download share one controller. Log each kind of
 // failure once per download, or a dead playlist would print thousands of lines.
 const loggedFailures = new WeakMap();
@@ -109,24 +128,28 @@ async function handleChunkedStream(streamInfo, res) {
     res.once('close', () => closeRequest(streamInfo.controller));
     if (res.destroyed) return cleanup();
 
+    const sizeRequest = getSizeRequest(streamInfo);
     let req;
     try {
         for (let attempts = 0; ; attempts++) {
             req = await fetch(streamInfo.url, {
-                headers: getHeaders(streamInfo.service),
-                method: 'HEAD',
+                method: sizeRequest.method,
+                headers: { ...getHeaders(streamInfo.service), ...sizeRequest.headers },
                 dispatcher: streamInfo.dispatcher,
                 signal
             });
 
+            await req.body?.cancel();
             streamInfo.url = req.url;
             if (req.status !== 403 || !streamInfo.transplant || attempts >= 3) break;
             await streamInfo.transplant(streamInfo.dispatcher);
         }
 
-        const size = BigInt(req.headers.get('content-length'));
+        const size = BigInt(parseSize(
+            req.status, req.headers.get('content-length'), req.headers.get('content-range')
+        ) || 0);
 
-        if (req.status !== 200 || !size) {
+        if (!size) {
             logFailure(streamInfo, 'chunk-head', req.status);
             return cleanup();
         }
@@ -142,10 +165,9 @@ async function handleChunkedStream(streamInfo, res) {
 
         const stream = Readable.from(generator);
 
-        for (const headerName of ['content-type', 'content-length']) {
-            const headerValue = req.headers.get(headerName);
-            if (headerValue) res.setHeader(headerName, headerValue);
-        }
+        const contentType = req.headers.get('content-type');
+        if (contentType) res.setHeader('content-type', contentType);
+        res.setHeader('content-length', String(size));
 
         pipe(stream, res, cleanup);
     } catch (error) {
@@ -173,6 +195,8 @@ async function handleGenericStream(streamInfo, res) {
         const fileResponse = await request(streamInfo.url, {
             headers: {
                 ...Object.fromEntries(streamInfo.headers),
+                // bilibili also checks the referer and the user agent of whole files
+                ...(streamInfo.service === 'bilibili' && getHeaders('bilibili')),
                 host: undefined
             },
             dispatcher: followRedirects(streamInfo.dispatcher, 16),
@@ -218,7 +242,7 @@ export function internalStream(streamInfo, res) {
         streamInfo.headers.delete('icy-metadata');
     }
 
-    if (serviceNeedsChunks.has(streamInfo.service) && !streamInfo.isHLS) {
+    if (needsChunks(streamInfo) && !streamInfo.isHLS) {
         return handleChunkedStream(streamInfo, res);
     }
 
@@ -226,6 +250,7 @@ export function internalStream(streamInfo, res) {
 }
 
 export async function probeInternalTunnel(streamInfo, parentSignal) {
+    const sizeRequest = getSizeRequest(streamInfo);
     let status;
     try {
         const timeout = AbortSignal.timeout(3000);
@@ -234,7 +259,8 @@ export async function probeInternalTunnel(streamInfo, parentSignal) {
             ...Object.fromEntries(streamInfo.headers || []),
             ...getHeaders(streamInfo.service),
             host: undefined,
-            range: undefined
+            range: undefined,
+            ...sizeRequest.headers
         };
 
         if (streamInfo.isHLS) {
@@ -248,17 +274,18 @@ export async function probeInternalTunnel(streamInfo, parentSignal) {
         }
 
         const response = await request(streamInfo.url, {
-            method: 'HEAD',
+            method: sizeRequest.method,
             headers,
             dispatcher: followRedirects(streamInfo.dispatcher, 16),
             signal
         });
 
+        response.body.on('error', () => {}).destroy();
         status = response.statusCode;
-        if (status !== 200)
+        const size = parseSize(status, response.headers['content-length'], response.headers['content-range']);
+        if (size === undefined)
             throw "status is not 200 OK";
 
-        const size = +response.headers['content-length'];
         if (isNaN(size))
             throw "content-length is not a number";
 
