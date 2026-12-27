@@ -14,23 +14,25 @@ updates:
       actions:
         patterns: ['*']
 
-  # Security updates only, and only for what the live API uses. The other versions come with the weekly upstream merge,
-  # and the original web app, whose packages are all development ones, isn't deployed.
+  # Only what the live API uses. The original web app, whose packages are all development ones, isn't deployed.
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 0
+      interval: monthly
+    cooldown:
+      default-days: 7
     allow:
       - dependency-type: production
     commit-message:
       prefix: deps
     groups:
+      npm:
+        patterns: ['*']
       security:
         applies-to: security-updates
         patterns: ['*']
 
-  # Only the fork's own page image. The API's Dockerfile belongs to upstream.
+  # Only the page image. The API's Dockerfile stays on Node 24, and every build pulls its newest patch.
   - package-ecosystem: docker
     directory: /wizard
     schedule:

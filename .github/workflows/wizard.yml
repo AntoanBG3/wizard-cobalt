@@ -3,10 +3,11 @@ name: wizard images
 # Builds and deploys the images the "wizard" home server runs:
 #   ghcr.io/<owner>/wizard-cobalt-api:wizard   cobalt api from this fork
 #   ghcr.io/<owner>/wizard-cobalt-page:wizard  the Win98-style page in wizard/page
-# Fetches and merges upstream imputnet/cobalt main weekly so upstream fixes arrive without a manual merge.
-# If a merge conflict or test fails, the running version stays and a Telegram message is sent.
-# Only runs on the main branch push the merge, publish and deploy. A pull request, or a manual run on another
-# branch, builds and tests that branch merged with upstream, and stops there.
+# Nothing comes from upstream imputnet/cobalt by itself; wizard/README.md says how to take a change from there.
+# The weekly run rebuilds the same code on fresh Node and nginx images, for their security fixes.
+# If a build or test fails, the running version stays and a Telegram message is sent.
+# Only runs on the main branch publish and deploy. A pull request, or a manual run on another branch, builds and
+# tests that branch, and stops there.
 
 on:
   push:
@@ -23,8 +24,6 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  UPSTREAM: https://github.com/imputnet/cobalt.git
-  UPSTREAM_REF: main
 
 jobs:
   release:
@@ -32,7 +31,7 @@ jobs:
     # a slow package mirror once held this job for 49 minutes
     timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
       packages: write
       actions: read
     outputs:
@@ -40,35 +39,14 @@ jobs:
       api_tag: ${{ steps.meta.outputs.api_tag }}
       page: ${{ steps.meta.outputs.page }}
       page_tag: ${{ steps.meta.outputs.page_tag }}
-      upstream: ${{ steps.merge.outputs.upstream }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           # .git is copied into the api image, so the token must not be saved in its config
           persist-credentials: false
 
-      - name: Merge upstream
-        id: merge
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch --no-tags "$UPSTREAM" "$UPSTREAM_REF"
-          before=$(git rev-parse HEAD)
-          if ! git merge --no-edit FETCH_HEAD; then
-            git merge --abort
-            echo "::error::upstream $UPSTREAM_REF no longer merges cleanly into main"
-            exit 1
-          fi
-          if [ "$(git rev-parse HEAD)" != "$before" ]; then
-            echo "merged upstream $(git rev-parse --short FETCH_HEAD)"
-            echo "merged=true" >> "$GITHUB_OUTPUT"
-          fi
-          echo "upstream=$(git rev-parse --short FETCH_HEAD)" >> "$GITHUB_OUTPUT"
-          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      # A merge usually has exactly the files its pull request was tested with, upstream's included. That run left a marker
+      # A merge usually has exactly the files its pull request was tested with. That run left a marker
       # named after the git tree, and then the tests aren't run again. Any doubt or error here means they run.
       - name: Look for a tested copy
         id: reuse
@@ -94,10 +72,10 @@ jobs:
         run: |
           owner=${GITHUB_REPOSITORY_OWNER,,}
           version=$(jq -r .version api/package.json)
-          head=${{ steps.merge.outputs.head }}
+          head=$(git rev-parse HEAD)
           echo "api=${REGISTRY}/${owner}/wizard-cobalt-api" >> "$GITHUB_OUTPUT"
           echo "page=${REGISTRY}/${owner}/wizard-cobalt-page" >> "$GITHUB_OUTPUT"
-          echo "api_tag=${version}-${{ steps.merge.outputs.upstream }}-${head:0:7}" >> "$GITHUB_OUTPUT"
+          echo "api_tag=${version}-${head:0:7}" >> "$GITHUB_OUTPUT"
           echo "page_tag=${head}" >> "$GITHUB_OUTPUT"
 
       # Docker's own builder, not buildx with a cache: it leaves the images where the tests and the push need them. Every
@@ -109,7 +87,7 @@ jobs:
             run: |
               docker build --pull --platform linux/amd64 -t "$IMAGE" \
                 --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-                --label "org.opencontainers.image.description=cobalt api (upstream $UPSTREAM_REF merged into the wizard fork)" \
+                --label "org.opencontainers.image.description=cobalt api (wizard fork)" \
                 --label "org.opencontainers.image.licenses=AGPL-3.0" \
                 .
 
@@ -169,16 +147,6 @@ jobs:
           retention-days: 3
           overwrite: true
 
-      - name: Push tested upstream merge
-        if: github.ref == 'refs/heads/main' && steps.merge.outputs.merged == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # GITHUB_TOKEN may not push commits that touch .github/workflows, so the
-          # images are published either way and the branch catches up later
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/main \
-            || echo "::warning::could not push the merge to main; merge upstream main locally and push"
-
       - uses: docker/login-action@v4
         if: github.ref == 'refs/heads/main'
         with:
@@ -212,9 +180,8 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          UPSTREAM_AT: imputnet/cobalt@${{ needs.release.outputs.upstream }}
         run: |
-          "$HOME/bin/deploy-notify" build-failed Cobalt --upstream "$UPSTREAM_AT"
+          "$HOME/bin/deploy-notify" build-failed Cobalt
 
   deploy:
     name: Deploy to wizard
@@ -240,7 +207,6 @@ jobs:
           API_TAG: ${{ needs.release.outputs.api_tag }}
           PAGE_IMAGE: ${{ needs.release.outputs.page }}
           PAGE_TAG: ${{ needs.release.outputs.page_tag }}
-          UPSTREAM_AT: imputnet/cobalt@${{ needs.release.outputs.upstream }}
         run: |
           set -euo pipefail
 
@@ -252,7 +218,7 @@ jobs:
             local event=$1
             shift
             [ ! -x "$HOME/bin/deploy-notify" ] || GH_TOKEN=$GHCR_TOKEN "$HOME/bin/deploy-notify" "$event" Cobalt "$API_TAG" \
-              --site dl.peychev.uk --commit "$GITHUB_SHA" --upstream "$UPSTREAM_AT" "$@" || true
+              --site dl.peychev.uk --commit "$GITHUB_SHA" "$@" || true
           }
           outcome="It stopped before the running version was touched."
           finish() {

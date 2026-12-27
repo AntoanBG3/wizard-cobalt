@@ -1,6 +1,6 @@
 # Fork notes
 
-Technical overview of the `main` branch of [AntoanBG3/wizard-cobalt](https://github.com/AntoanBG3/wizard-cobalt), a maintained fork of [imputnet/cobalt](https://github.com/imputnet/cobalt). The branch carries all fork changes directly in the repository and merges upstream `main` weekly.
+Technical overview of the `main` branch of [AntoanBG3/wizard-cobalt](https://github.com/AntoanBG3/wizard-cobalt), a maintained fork of [imputnet/cobalt](https://github.com/imputnet/cobalt). The branch carries all fork changes directly in the repository. Nothing is merged from upstream automatically.
 
 ## Layout
 
@@ -8,7 +8,7 @@ Technical overview of the `main` branch of [AntoanBG3/wizard-cobalt](https://git
 - `wizard/page/` — lightweight Windows 98 web client styled with [98.css](https://github.com/jdan/98.css) (MIT) that talks directly to a cobalt API instance (Turnstile sessions, tunnels, pickers, direct-download toggle, and YouTube transcripts).
 - `wizard/page.Dockerfile`, `wizard/nginx.conf.template`, `wizard/40-wizard-config.sh` — Nginx container packaging `page/`, content-hashing `app.js` and `style.css` at build time, and generating `config.js` plus a strict CSP from `API_URL` at container startup.
 - `wizard/tests/` — Offline API and real-FFmpeg fixture suite (`api.test.mjs`), log and daily totals suite (`logging.test.mjs`), plus Chromium/WebKit Playwright smoke tests (`page.test.cjs`).
-- `.github/workflows/wizard.yml` — Upstream merge, test, image publish, and deploy workflow.
+- `.github/workflows/wizard.yml` — Test, image publish, and deploy workflow.
 
 See the root [README](../README.md) for the complete feature list, API extensions, and environment variables.
 
@@ -40,29 +40,32 @@ The totals hold service names, error codes, and numbers only:
 
 ## Images and CI
 
-`.github/workflows/wizard.yml` runs on pull requests, on every push to `main`, weekly on Monday, and on manual `workflow_dispatch`. A pull request, or a manual run on another branch, stops after step 3, so it checks a branch without deploying it.
+`.github/workflows/wizard.yml` runs on pull requests, on every push to `main`, weekly on Monday, and on manual `workflow_dispatch`. The weekly run rebuilds the same code on fresh Node and nginx images. A pull request, or a manual run on another branch, stops after step 2, so it checks a branch without deploying it.
 
-A push to `main` skips step 3 when a pull request's run passed in the last 3 days with exactly the same files, upstream's included. The images are still built, because they carry the merge commit.
+A push to `main` skips step 2 when a pull request's run passed in the last 3 days with exactly the same files. The images are still built, because they carry the merge commit.
 
-1. Checks out the repository with full history and merges `imputnet/cobalt:main`. A merge conflict fails the build for manual resolution.
-2. Builds the API and page Docker images from this repository.
-3. Runs 80 offline API and FFmpeg tests in the API image with `--network none`. At the same time, runs the Chromium and WebKit page smoke tests against the page image, in Playwright's own image.
-4. Pushes the tested upstream merge back to `main` when `GITHUB_TOKEN` permits it, publishes both images to GitHub Container Registry, and deploys them to `dl.peychev.uk`.
+1. Builds the API and page Docker images from this repository.
+2. Runs offline API and FFmpeg tests in the API image with `--network none`. At the same time, runs the Chromium and WebKit page smoke tests against the page image, in Playwright's own image.
+3. Publishes both images to GitHub Container Registry and deploys them to `dl.peychev.uk`.
 
 | Image | Contents | Tags |
 |---|---|---|
-| `ghcr.io/antoanbg3/wizard-cobalt-api` | Cobalt API from this repository | `wizard`, `<version>-<upstream-sha>-<fork-sha7>` |
-| `ghcr.io/antoanbg3/wizard-cobalt-page` | `wizard/page/` on `nginx:1.30-alpine` | `wizard`, `<fork-sha>` (full 40-char SHA) |
+| `ghcr.io/antoanbg3/wizard-cobalt-api` | Cobalt API from this repository | `wizard`, `<version>-<sha7>` |
+| `ghcr.io/antoanbg3/wizard-cobalt-page` | `wizard/page/` on `nginx:1.30-alpine` | `wizard`, `<sha>` (full 40-char SHA) |
 
 Both images include Docker `HEALTHCHECK` definitions. Nginx omits successful local health checks (`User-Agent: wizard-healthcheck`) from the access log. After publishing, a `deploy` job runs on the self-hosted `wizard` runner to roll out `cobalt-api` and `cobalt-web`, tagging the previous images under `rollback/cobalt-{api,web}:pre-*`, verifying `127.0.0.1:9021/` and `https://dl.peychev.uk/`, and rolling back automatically on failure.
 
-To resolve an upstream merge conflict locally:
+### Taking a change from upstream
+
+The last upstream commit merged here is `a636575b`. To see what came after it and take one commit, on a branch:
 
 ```bash
-git fetch https://github.com/imputnet/cobalt.git main
-git merge FETCH_HEAD
-git push
+git fetch --no-tags https://github.com/imputnet/cobalt.git main
+git log --oneline a636575b..FETCH_HEAD
+git cherry-pick -x <sha>
 ```
+
+`-x` notes the original commit in the message. Then open a pull request as usual.
 
 ### Rollback
 
