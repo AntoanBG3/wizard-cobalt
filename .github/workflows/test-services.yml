@@ -1,43 +1,47 @@
 name: Run service tests
 
+# These call the real services, so only a change to the api or its dependencies can change the result.
+# The two path lists must stay the same.
 on:
   pull_request:
-  push:
     paths:
       - api/**
       - packages/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/test-services.sh
       - .github/workflows/test-services.yml
+  push:
+    branches: [main]
+    paths:
+      - api/**
+      - packages/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/test-services.sh
+      - .github/workflows/test-services.yml
+  workflow_dispatch:
+
+# A newer push to a pull request cancels its older run. Runs on main all finish.
+concurrency:
+  group: service-tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
-  check-services:
-    name: test service functionality
-    runs-on: ubuntu-latest
-    outputs:
-      services: ${{ steps.checkServices.outputs.service_list }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: pnpm/action-setup@v4
-      - id: checkServices
-        run: pnpm i --frozen-lockfile && echo "service_list=$(node api/src/util/test get-services)" >> "$GITHUB_OUTPUT"
-
   test-services:
-    needs: check-services
+    name: test services
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        service: ${{ fromJson(needs.check-services.outputs.services) }}
-    name: "test service: ${{ matrix.service }}"
+    timeout-minutes: 15
     # same system as the api image. the bundled ffmpeg crashes on ubuntu
     container: node:24-alpine
     steps:
       - run: apk add --no-cache git python3 alpine-sdk
       - uses: actions/checkout@v4
-      - run: corepack enable && pnpm i --frozen-lockfile
-      - run: node api/src/util/test run-tests-for ${{ matrix.service }}
+      - run: corepack enable && pnpm i --frozen-lockfile --filter "@imput/cobalt-api..."
+      # one job for all services: installing takes longer than most services' tests
+      - run: .github/test-services.sh
         env:
           HTTP_PROXY: ${{ secrets.API_EXTERNAL_PROXY }}
           TEST_IGNORE_SERVICES: ${{ vars.TEST_IGNORE_SERVICES }}
