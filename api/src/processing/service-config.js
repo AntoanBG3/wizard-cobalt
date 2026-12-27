@@ -21,7 +21,12 @@ export const services = {
         tld: "app",
     },
     dailymotion: {
-        patterns: ["video/:id"],
+        patterns: [
+            "video/:id",
+            "embed/video/:id",
+            "shorts/:id"
+        ],
+        subdomains: ["geo", "touch"],
     },
     facebook: {
         patterns: [
@@ -30,6 +35,7 @@ export const services = {
             ":username/videos/:id",
             "reel/:id",
             "share/:shareType/:id",
+            "share/:shareId",
             "photo?fbid=:photoId",
             "photo.php?fbid=:photoId"
         ],
@@ -39,8 +45,11 @@ export const services = {
     instagram: {
         patterns: [
             "p/:postId",
+            "p/:postId/embed",
+            "p/:postId/embed/captioned",
             "tv/:postId",
             "reel/:postId",
+            "reel/:postId/embed",
             "reels/:postId",
             "stories/highlights/:highlightId",
             "stories/:username/:storyId",
@@ -58,11 +67,14 @@ export const services = {
 
             ":username/p/:postId",
             ":username/reel/:postId",
+            ":username/reels/:postId",
+            ":username/tv/:postId",
 
             "_u/:profileUsername",
             ":profileUsername",
         ],
-        altDomains: ["ddinstagram.com"],
+        subdomains: ["m"],
+        altDomains: ["ddinstagram.com", "instagr.am"],
     },
     loom: {
         patterns: ["share/:id", "embed/:id"],
@@ -70,9 +82,11 @@ export const services = {
     ok: {
         patterns: [
             "video/:id",
-            "videoembed/:id"
+            "videoembed/:id",
+            "live/:id"
         ],
         tld: "ru",
+        subdomains: ["m"],
     },
     pinterest: {
         patterns: [
@@ -90,9 +104,11 @@ export const services = {
     reddit: {
         patterns: [
             "comments/:id",
+            "gallery/:id",
 
             "r/:sub/comments/:id",
             "r/:sub/comments/:id/:title",
+            "r/:sub/comments/:id/:title/:commentId",
             "r/:sub/comments/:id/comment/:commentId",
 
             "user/:user/comments/:id",
@@ -119,6 +135,7 @@ export const services = {
             "video/private/:id"
         ],
         tld: "ru",
+        subdomains: ["m"],
     },
     snapchat: {
         patterns: [
@@ -156,7 +173,10 @@ export const services = {
     threads: {
         patterns: [
             "@:user/post/:postId",
-            "@:user/post/:postId/media"
+            // "media", "embed" or the beginning of the post's text
+            "@:user/post/:postId/:garbage",
+            "t/:postId",
+            "t/:postId/:garbage"
         ],
         altDomains: ["threads.net"],
     },
@@ -168,44 +188,59 @@ export const services = {
             ":shortLink",
             "t/:shortLink",
             ":user/photo/:postId",
-            "v/:postId.html"
+            "v/:postId.html",
+            "embed/:postId",
+            "embed/v2/:postId",
+            "player/v1/:postId"
         ],
-        subdomains: ["vt", "vm", "m", "t", "pro"],
+        subdomains: ["vt", "vm", "m", "t", "pro", "lite"],
         altDomains: ["tt.site"],
     },
     tumblr: {
         patterns: [
             "post/:id",
             "blog/view/:user/:id",
+            "dashboard/blog/:user/:id",
             ":user/:id",
             ":user/:id/:trackingId"
         ],
         subdomains: "*",
     },
     twitch: {
-        patterns: [":channel/clip/:clip", "videos/:vodId"],
+        patterns: [
+            ":channel/clip/:clip",
+            "clip/:clip",
+            "videos/:vodId",
+            "video/:vodId",
+            ":channel/v/:vodId"
+        ],
         tld: "tv",
-        subdomains: ["clips", "www", "m"],
+        subdomains: ["clips", "www", "m", "player"],
     },
     twitter: {
         patterns: [
             ":user/status/:id",
             ":user/status/:id/video/:index",
             ":user/status/:id/photo/:index",
-            ":user/status/:id/mediaviewer",
-            ":user/status/:id/mediaViewer",
+            // "mediaViewer", "analytics", "retweets" and so on
+            ":user/status/:id/:garbage",
+            ":user/statuses/:id",
+            "i/web/status/:id",
             "i/bookmarks?post_id=:id"
         ],
-        subdomains: ["mobile"],
-        altDomains: ["x.com", "vxtwitter.com", "fixvx.com"],
+        subdomains: ["mobile", "m"],
+        altDomains: ["x.com", "vxtwitter.com", "fixvx.com", "fxtwitter.com", "fixupx.com"],
     },
     vimeo: {
         patterns: [
             ":id",
             "video/:id",
             ":id/:password",
-            "/channels/:user/:id",
-            "groups/:groupId/videos/:id"
+            "channels/:user/:id",
+            "groups/:groupId/videos/:id",
+            "album/:albumId/video/:id",
+            "showcase/:albumId/video/:id",
+            "manage/videos/:id"
         ],
         subdomains: ["player"],
     },
@@ -233,6 +268,7 @@ export const services = {
             "clip/:clipId"
         ],
         subdomains: ["music", "m"],
+        altDomains: ["youtube-nocookie.com"],
     }
 }
 

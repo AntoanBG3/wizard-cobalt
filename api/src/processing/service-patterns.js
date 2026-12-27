@@ -19,6 +19,7 @@ export const testers = {
     "dailymotion": pattern => pattern.id?.length <= 32,
 
     "facebook": pattern =>
+        pattern.shareId?.length <= 20 ||
         pattern.shortLink?.length <= 11 ||
         pattern.username?.length <= 30 ||
         pattern.caption?.length <= 255 ||
@@ -75,7 +76,7 @@ export const testers = {
         pattern.id?.length <= 6,
 
     "threads": pattern =>
-        pattern.postId?.length <= 24 && pattern.user?.length <= 30,
+        pattern.postId?.length <= 24 && (!pattern.user || pattern.user.length <= 30),
 
     "tiktok": pattern =>
         pattern.postId?.length <= 21 ||
@@ -87,7 +88,7 @@ export const testers = {
         (pattern.id?.length < 21 && pattern.user?.length <= 32),
 
     "twitch": pattern =>
-        (pattern.channel && pattern.clip?.length <= 100) ||
+        pattern.clip?.length <= 100 ||
         /^\d{1,16}$/.test(pattern.vodId || ""),
 
     "twitter": pattern =>

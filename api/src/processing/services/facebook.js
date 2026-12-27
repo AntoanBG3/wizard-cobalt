@@ -81,16 +81,21 @@ const getPhoto = async (photoId, dispatcher) => {
     };
 }
 
-export default async function({ id, shareType, shortLink, photoId, dispatcher }) {
+export default async function({ id, shareType, shareId, shortLink, photoId, dispatcher }) {
     if (photoId) return getPhoto(photoId, dispatcher);
 
     let url = `https://www.facebook.com/reel/${id}`;
 
     if (shareType) url = `https://www.facebook.com/share/${shareType}/${id}`;
+    if (shareId) url = `https://www.facebook.com/share/${shareId}/`;
     if (shortLink) url = await resolveUrl(`https://fb.watch/${shortLink}`, dispatcher);
 
+    let pageUrl;
     const html = await fetch(url, { headers, dispatcher })
-        .then(r => r.text())
+        .then(r => {
+            pageUrl = r.url;
+            return r.text();
+        })
         .catch(() => false);
 
     if (!html && shortLink) return { error: "fetch.short_link" }
@@ -104,10 +109,14 @@ export default async function({ id, shareType, shortLink, photoId, dispatcher })
     if (sd?.[1] && sd[1] !== 'null') urls.push(JSON.parse(sd[1]));
 
     if (!urls.length) {
+        // links from the share button can also lead to a photo
+        const sharedPhotoId = shareId && URL.parse(pageUrl)?.searchParams.get('fbid');
+        if (sharedPhotoId) return getPhoto(sharedPhotoId, dispatcher);
+
         return { error: "fetch.empty" };
     }
 
-    const baseFilename = `facebook_${id || shortLink}`;
+    const baseFilename = `facebook_${id || shareId || shortLink}`;
 
     return {
         urls: urls[0],
