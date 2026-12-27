@@ -55,6 +55,20 @@ const getObjectFromEntries = (name, data) => {
     return obj && JSON.parse(obj);
 }
 
+// stories are in a list, highlights in a connection
+const findReel = (data) => {
+    if (!data || typeof data !== 'object') return;
+
+    const reel = data.xdt_api__v1__feed__reels_media?.reels_media?.[0]
+        || data.xdt_api__v1__feed__reels_media__connection?.edges?.[0]?.node;
+    if (reel) return reel;
+
+    for (const value of Object.values(data)) {
+        const reel = findReel(value);
+        if (reel) return reel;
+    }
+}
+
 const pickLargestCandidate = (candidates) => {
     if (!Array.isArray(candidates) || !candidates.length) return;
     return candidates.reduce((best, cur) => {
@@ -600,18 +614,11 @@ export default function instagram(obj) {
         return { error: "fetch.empty" }
     }
 
-    async function usernameToId(username, cookie) {
-        const url = new URL('https://www.instagram.com/api/v1/users/web_profile_info/');
-        url.searchParams.set('username', username);
-
+    // instagram's own story & highlight pages come with the media in them,
+    // unlike the graphql query for it, whose id stops working after a while
+    async function fetchReel(path, cookie) {
         try {
-            const data = await request(url, cookie);
-            if (data?.data?.user?.id) return data.data.user.id;
-        } catch {}
-
-        // Fallback for business/creator accounts where web_profile_info returns 400
-        try {
-            const html = await fetch(`https://www.instagram.com/${encodeURIComponent(username)}/`, {
+            const html = await fetch(`https://www.instagram.com/stories/${path}/`, {
                 headers: {
                     ...embedHeaders,
                     cookie
@@ -619,30 +626,12 @@ export default function instagram(obj) {
                 dispatcher
             }).then(r => r.text());
 
-            const match = html.match(/"profile_id":"(\d+)"/)
-                || html.match(/profilePage_(\d+)/)
-                || html.match(/"target_id":"(\d+)"/);
-            if (match?.[1]) return match[1];
-        } catch {}
-    }
+            for (const [, json] of html.matchAll(/<script type="application\/json"[^>]*>(.*?)<\/script>/gs)) {
+                if (!json.includes('xdt_api__v1__feed__reels_media')) continue;
 
-    async function fetchReelsMedia(reelId, cookie) {
-        const dtsgId = await findDtsgId(cookie);
-
-        const url = new URL('https://www.instagram.com/api/graphql/');
-        const requestData = {
-            fb_dtsg: dtsgId,
-            jazoest: '26438',
-            variables: JSON.stringify({
-                reel_ids_arr: [ reelId ],
-            }),
-            server_timestamps: true,
-            doc_id: '25317500907894419'
-        };
-
-        try {
-            const data = await request(url, cookie, 'POST', requestData);
-            return data?.data?.xdt_api__v1__feed__reels_media?.reels_media?.find(m => m.id === reelId);
+                const reel = findReel(JSON.parse(json));
+                if (reel) return reel;
+            }
         } catch {}
     }
 
@@ -650,10 +639,7 @@ export default function instagram(obj) {
         const cookie = getCookie('instagram');
         if (!cookie) return { error: "link.unsupported" };
 
-        const userId = await usernameToId(username, cookie);
-        if (!userId) return { error: "fetch.empty" };
-
-        const media = await fetchReelsMedia(userId, cookie);
+        const media = await fetchReel(`${encodeURIComponent(username)}/${encodeURIComponent(id)}`, cookie);
         const item = media?.items?.find(m => m.pk === id);
         if (!item) return { error: "fetch.empty" };
 
@@ -681,7 +667,7 @@ export default function instagram(obj) {
         const cookie = getCookie('instagram');
         if (!cookie) return { error: "link.unsupported" };
 
-        const media = await fetchReelsMedia(`highlight:${highlightId}`, cookie);
+        const media = await fetchReel(`highlights/${encodeURIComponent(highlightId)}`, cookie);
         const items = media?.items;
         if (!Array.isArray(items) || !items.length) return { error: "fetch.empty" };
 

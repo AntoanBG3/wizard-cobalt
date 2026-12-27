@@ -33,6 +33,12 @@ const submit = async (url, data) => {
     return { status: res.status, body: await res.json() };
 };
 
+const storyPage = data => new Response(
+    `<html><script type="application/json" data-sjs>{"require":[]}</script><script type="application/json" nonce="x" data-sjs>${
+        JSON.stringify({ require: [["RelayPrefetchedStreamCache", "next", [], ["adp", { __bbox: { result: { data } } }]]] })
+    }</script></html>`
+);
+
 before(async () => {
     const generated = spawnSync(ffmpeg, [
         "-v", "error", "-f", "lavfi", "-i", "sine=frequency=1000",
@@ -170,58 +176,50 @@ before(async () => {
             if (url.pathname === "/api/v1/users/667788/info/") {
                 return Response.json({ status: "fail" }, { status: 400 });
             }
-            if (url.pathname === "/bizacct/") {
-                return new Response('<html><script>{"profile_id":"998877"}</script></html>');
-            }
             if (url.pathname === "/htmlonly/") {
                 return new Response(
                     `<html><script>{"xig_user_by_username":{"pk":"667788","username":"htmlonly","profile_pic_url":${JSON.stringify(source + "/image.jpg")}}}</script></html>`
                 );
             }
-            if (url.pathname === "/api/graphql/") {
-                const body = String(init?.body || "");
-                if (body.includes("highlight%3A179000111") || body.includes("highlight:179000111")) {
-                    return Response.json({
-                        data: {
-                            xdt_api__v1__feed__reels_media: {
-                                reels_media: [{
-                                    id: "highlight:179000111",
-                                    items: [
-                                        {
-                                            pk: "h1",
-                                            image_versions2: { candidates: [
-                                                { width: 320, height: 320, url: source + "/small.jpg" },
-                                                { width: 1080, height: 1920, url: source + "/image.jpg" },
-                                            ] }
-                                        },
-                                        {
-                                            pk: "h2",
-                                            image_versions2: { candidates: [{ width: 720, height: 1280, url: source + "/image.jpg" }] },
-                                            video_versions: [{ width: 1080, height: 1920, url: source + "/clip.mp4" }],
-                                        },
-                                    ],
-                                }],
+            if (url.pathname === "/stories/highlights/179000111/") {
+                return storyPage({
+                    xdt_api__v1__feed__reels_media__connection: { edges: [{ node: {
+                        id: "highlight:179000111",
+                        items: [
+                            {
+                                pk: "h1",
+                                image_versions2: { candidates: [
+                                    { width: 320, height: 320, url: source + "/small.jpg" },
+                                    { width: 1080, height: 1920, url: source + "/image.jpg" },
+                                ] },
+                                video_versions: null,
                             },
-                        },
-                    });
-                }
-                return Response.json({
-                    data: {
-                        xdt_api__v1__feed__reels_media: {
-                            reels_media: [{
-                                id: "998877",
-                                items: [{
-                                    pk: "555666",
-                                    image_versions2: { candidates: [
-                                        { width: 480, height: 480, url: source + "/small.jpg" },
-                                        { width: 1440, height: 2560, url: source + "/image.jpg" },
-                                    ] },
-                                }],
-                            }],
-                        },
-                    },
+                            {
+                                pk: "h2",
+                                image_versions2: { candidates: [{ width: 720, height: 1280, url: source + "/image.jpg" }] },
+                                video_versions: [{ type: 101, url: source + "/clip.mp4" }, { type: 103, url: source + "/small.mp4" }],
+                            },
+                        ],
+                    } }] },
                 });
             }
+            if (url.pathname === "/stories/fixture/555666/") {
+                return storyPage({
+                    xdt_api__v1__feed__reels_media: { reels_media: [{
+                        id: "998877",
+                        items: [{
+                            pk: "555666",
+                            image_versions2: { candidates: [
+                                { width: 480, height: 480, url: source + "/small.jpg" },
+                                { width: 1440, height: 2560, url: source + "/image.jpg" },
+                            ] },
+                        }],
+                    }] },
+                });
+            }
+            // the page of someone without a story
+            if (url.pathname.startsWith("/stories/"))
+                return storyPage({ xdt_api__v1__feed__reels_media: { reels_media: [] } });
             if (url.pathname.endsWith("/embed/captioned/")) return new Response('["init",[],[{}]],');
             if (url.pathname.startsWith("/p/")) return new Response("");
             if (url.pathname === "/graphql/query") {
@@ -598,17 +596,20 @@ test("Reddit omits undefined auth header and supports galleries and crosspost im
     assert.match(xpost.body.filename, /\.jpg$/);
 });
 
-test("Instagram supports business story HTML fallback, max-res photos, and highlights", async () => {
-    const story = await submit("https://www.instagram.com/stories/bizacct/555666/", { alwaysProxy: false });
+test("Instagram reads stories and highlights from their pages and picks max-res photos", async () => {
+    const story = await submit("https://www.instagram.com/stories/fixture/555666/", { alwaysProxy: false });
     assert.equal(story.status, 200, JSON.stringify(story.body));
     assert.equal(story.body.status, "tunnel");
     assert.equal(await (await get(story.body.url)).text(), "fixture-image");
+
+    const expired = await submit("https://www.instagram.com/stories/nostory/555666/");
+    assert.equal(expired.body.error?.code, "error.api.fetch.empty");
 
     const hl = await submit("https://www.instagram.com/stories/highlights/179000111/", { alwaysProxy: false });
     assert.equal(hl.status, 200, JSON.stringify(hl.body));
     assert.equal(hl.body.status, "picker");
     assert.deepEqual(hl.body.picker.map(i => i.type), ["photo", "video"]);
-    assert.equal(hl.body.picker[0].url, source + "/image.jpg");
+    assert.deepEqual(hl.body.picker.map(i => i.url), [source + "/image.jpg", source + "/clip.mp4"]);
 
     // what the app's share button gives: base64 of "highlight:179000111"
     const shared = await submit("https://www.instagram.com/s/aGlnaGxpZ2h0OjE3OTAwMDExMQ==?igsh=fixture", { alwaysProxy: false });
