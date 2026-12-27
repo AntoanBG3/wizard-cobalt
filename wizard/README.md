@@ -46,7 +46,7 @@ A push to `main` skips step 3 when a pull request's run passed in the last 3 day
 
 1. Checks out the repository with full history and merges `imputnet/cobalt:main`. A merge conflict fails the build for manual resolution.
 2. Builds the API and page Docker images from this repository.
-3. Runs 80 offline API and FFmpeg tests in the API image with `--network none`, then runs the Playwright Chromium and WebKit page smoke tests against the page image.
+3. Runs 80 offline API and FFmpeg tests in the API image with `--network none`. At the same time, runs the Chromium and WebKit page smoke tests against the page image, in Playwright's own image.
 4. Pushes the tested upstream merge back to `main` when `GITHUB_TOKEN` permits it, publishes both images to GitHub Container Registry, and deploys them to `dl.peychev.uk`.
 
 | Image | Contents | Tags |

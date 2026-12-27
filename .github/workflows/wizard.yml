@@ -29,6 +29,8 @@ env:
 jobs:
   release:
     runs-on: ubuntu-24.04
+    # a slow package mirror once held this job for 49 minutes
+    timeout-minutes: 20
     permissions:
       contents: write
       packages: write
@@ -120,37 +122,36 @@ jobs:
                 --label "org.opencontainers.image.description=Win98-style downloader page for a cobalt api" \
                 .
 
-      - name: Test API candidate
-        if: steps.reuse.outputs.tested != 'true'
-        env:
-          API_IMAGE: ${{ steps.meta.outputs.api }}:${{ steps.meta.outputs.api_tag }}
-        run: |
-          docker run --rm --network none \
-            -e API_URL=http://127.0.0.1:9900/ -e API_PORT=9900 \
-            -v "$PWD/wizard/tests/api.test.mjs:/app/fixture.test.mjs:ro" \
-            -v "$PWD/wizard/tests/logging.test.mjs:/app/logging.test.mjs:ro" \
-            "$API_IMAGE" sh -c 'node --test --test-force-exit fixture.test.mjs logging.test.mjs src/processing/helpers/tests/captions.test.js test/*.test.js'
+      # If either fails, the job stops here and nothing is published.
+      - parallel:
+          - name: Test API candidate
+            if: steps.reuse.outputs.tested != 'true'
+            env:
+              API_IMAGE: ${{ steps.meta.outputs.api }}:${{ steps.meta.outputs.api_tag }}
+            run: |
+              docker run --rm --network none \
+                -e API_URL=http://127.0.0.1:9900/ -e API_PORT=9900 \
+                -v "$PWD/wizard/tests/api.test.mjs:/app/fixture.test.mjs:ro" \
+                -v "$PWD/wizard/tests/logging.test.mjs:/app/logging.test.mjs:ro" \
+                "$API_IMAGE" sh -c 'node --test --test-force-exit fixture.test.mjs logging.test.mjs src/processing/helpers/tests/captions.test.js test/*.test.js'
 
-      - uses: actions/setup-node@v7
-        if: steps.reuse.outputs.tested != 'true'
-        with:
-          node-version: "24"
-
-      - name: Test page candidate
-        if: steps.reuse.outputs.tested != 'true'
-        env:
-          PAGE_IMAGE: ${{ steps.meta.outputs.page }}:${{ steps.meta.outputs.page_tag }}
-        run: |
-          npm install --prefix "$RUNNER_TEMP/wizard-tests" --no-audit --no-fund playwright-core@1.66.1
-          "$RUNNER_TEMP/wizard-tests/node_modules/.bin/playwright-core" install --with-deps chromium webkit
-          docker run -d --name wizard-test-page -p 127.0.0.1:9910:80 \
-            -e API_URL=http://127.0.0.1:9911 "$PAGE_IMAGE"
-          trap 'docker rm -f wizard-test-page >/dev/null' EXIT
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 1 --max-time 2 \
-            http://127.0.0.1:9910/ -o /dev/null
-          export NODE_PATH="$RUNNER_TEMP/wizard-tests/node_modules"
-          node --test wizard/tests/page.test.cjs
-          WIZARD_WEBKIT=1 node --test wizard/tests/page.test.cjs
+          # Playwright's image has the browsers and their system packages. Installing those took most of a minute.
+          - name: Test page candidate
+            if: steps.reuse.outputs.tested != 'true'
+            env:
+              PAGE_IMAGE: ${{ steps.meta.outputs.page }}:${{ steps.meta.outputs.page_tag }}
+              PLAYWRIGHT: "1.66.1"
+            run: |
+              docker run -d --name wizard-test-page -p 127.0.0.1:9910:80 \
+                -e API_URL=http://127.0.0.1:9911 "$PAGE_IMAGE"
+              trap 'docker rm -f wizard-test-page >/dev/null' EXIT
+              curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 1 --max-time 2 \
+                http://127.0.0.1:9910/ -o /dev/null
+              docker run --rm --init --ipc=host --network host -e PLAYWRIGHT -e NODE_PATH=/tmp/tests/node_modules \
+                -v "$PWD/wizard/tests:/tests:ro" "mcr.microsoft.com/playwright:v$PLAYWRIGHT-noble" sh -ec '
+                  npm install --prefix /tmp/tests --no-audit --no-fund "playwright-core@$PLAYWRIGHT"
+                  node --test /tests/page.test.cjs
+                  WIZARD_WEBKIT=1 node --test /tests/page.test.cjs'
 
       # What "Look for a tested copy" finds after the merge.
       - name: Name the marker after the tested tree
