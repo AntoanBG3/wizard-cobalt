@@ -14,7 +14,7 @@ updates:
       actions:
         patterns: ['*']
 
-  # Only what the live API uses. The original web app, whose packages are all development ones, isn't deployed.
+  # Only what the live API uses.
   - package-ecosystem: npm
     directory: /
     schedule:

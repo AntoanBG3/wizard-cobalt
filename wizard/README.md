@@ -4,7 +4,7 @@ Technical overview of the `main` branch of [AntoanBG3/wizard-cobalt](https://git
 
 ## Layout
 
-- `api/`, `web/`, `docs/`, `packages/` — cobalt source with fork changes committed directly alongside upstream code (extractor fixes, audio formats, trimming, captions, security hardening, and related tests).
+- `api/`, `docs/`, `packages/` — cobalt source with fork changes committed directly alongside upstream code (extractor fixes, audio formats, trimming, captions, security hardening, and related tests).
 - `wizard/page/` — lightweight Windows 98 web client styled with [98.css](https://github.com/jdan/98.css) (MIT) that talks directly to a cobalt API instance (Turnstile sessions, tunnels, pickers, direct-download toggle, and YouTube transcripts).
 - `wizard/page.Dockerfile`, `wizard/nginx.conf.template`, `wizard/40-wizard-config.sh` — Nginx container packaging `page/`, content-hashing `app.js` and `style.css` at build time, and generating `config.js` plus a strict CSP from `API_URL` at container startup.
 - `wizard/tests/` — Offline API and real-FFmpeg fixture suite (`api.test.mjs`), log and daily totals suite (`logging.test.mjs`), plus Chromium/WebKit Playwright smoke tests (`page.test.cjs`).
@@ -65,7 +65,7 @@ git log --oneline a636575b..FETCH_HEAD
 git cherry-pick -x <sha>
 ```
 
-`-x` notes the original commit in the message. Then open a pull request as usual.
+`-x` notes the original commit in the message. Upstream's web app (`web/`) and release workflows were removed here, so leave out any changes to them. Then open a pull request as usual.
 
 ### Rollback
 

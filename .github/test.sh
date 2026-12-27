@@ -45,24 +45,12 @@ setup_api() {
     API_PID=$!
 }
 
-setup_web() {
-    pnpm run --prefix web check
-    pnpm run --prefix web build
-}
-
 cd "$(git rev-parse --show-toplevel)"
 pnpm install --frozen-lockfile
 
-if [ "$1" = "api" ]; then
-    setup_api
-    test_api
-    [ "$API_PID" != "" ] \
-        && kill "$API_PID"
-elif [ "$1" = "web" ]; then
-    setup_web
-else
-    echo "usage: $0 <api/web>" >&2
-    exit 1
-fi
+setup_api
+test_api
+[ "$API_PID" != "" ] \
+    && kill "$API_PID"
 
 wait || exit $?
