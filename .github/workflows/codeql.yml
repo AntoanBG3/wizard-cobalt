@@ -13,12 +13,16 @@ name: "CodeQL"
 
 on:
   push:
-    branches:
-      - '**'
+    branches: [ "main", "7" ]
   pull_request:
     branches: [ "main", "7" ]
   schedule:
     - cron: '33 7 * * 5'
+
+# A newer push to a pull request cancels its older run. Runs on main all finish.
+concurrency:
+  group: codeql-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   analyze:
