@@ -1,0 +1,48 @@
+# Security fixes open a PR as soon as there is an alert; the rest comes monthly. Merging a PR deploys it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Skip releases younger than a week, so a bad one is usually pulled before it gets here.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+
+  # Security updates only, and only for what the live API uses. The other versions come with the weekly upstream merge,
+  # and the original web app, whose packages are all development ones, isn't deployed.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    allow:
+      - dependency-type: production
+    commit-message:
+      prefix: deps
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+
+  # Only the fork's own page image. The API's Dockerfile belongs to upstream.
+  - package-ecosystem: docker
+    directory: /wizard
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: deps
+    groups:
+      images:
+        patterns: ['*']
+    ignore:
+      # Odd nginx versions are mainline; the page stays on stable (1.30, then 1.32).
+      - dependency-name: nginx
+        versions: ['~> 1.31.0', '~> 1.33.0']
