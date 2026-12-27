@@ -38,7 +38,7 @@ jobs:
     container: node:24-alpine
     steps:
       - run: apk add --no-cache git python3 alpine-sdk
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: corepack enable && pnpm i --frozen-lockfile --filter "@imput/cobalt-api..."
       # one job for all services: installing takes longer than most services' tests
       - run: .github/test-services.sh
