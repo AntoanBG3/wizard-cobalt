@@ -37,21 +37,24 @@ const extractVideo = async ({ media, filename, dispatcher }) => {
     }
 }
 
-const extractImages = ({ getPost, filename, alwaysProxy }) => {
-    const images = getPost?.thread?.post?.embed?.images;
+// bluesky's cdn returns webp images unless it's asked for another format
+const jpegURL = (url) => /@\w+$/.test(url) ? url : `${url}@jpeg`;
+
+const extractImages = ({ images, filename, alwaysProxy }) => {
+    images = images?.filter(image => image.fullsize);
 
     if (!images || images.length === 0) {
         return { error: "fetch.empty" };
     }
 
     if (images.length === 1) return {
-        urls: images[0].fullsize,
+        urls: jpegURL(images[0].fullsize),
         isPhoto: true,
         filename: `${filename}.jpg`,
     }
 
     const picker = images.map((image, i) => {
-        let url = image.fullsize;
+        let url = jpegURL(image.fullsize);
         let proxiedImage = createStream({
             service: "bluesky",
             type: "proxy",
@@ -71,10 +74,12 @@ const extractImages = ({ getPost, filename, alwaysProxy }) => {
     return { picker };
 }
 
-const extractGif = ({ url, filename }) => {
-    const gifUrl = new URL(url);
+const gifHosts = new Set(["media.tenor.com", "static.klipy.com"]);
 
-    if (!gifUrl || gifUrl.hostname !== "media.tenor.com") {
+const extractGif = ({ url, filename }) => {
+    const gifUrl = URL.parse(url);
+
+    if (!gifHosts.has(gifUrl?.hostname)) {
         return { error: "fetch.empty" };
     }
 
@@ -117,38 +122,41 @@ export default async function ({ user, post, alwaysProxy, dispatcher }) {
         }
     }
 
-    const embedType = getPost?.thread?.post?.embed?.$type;
-    const filename = `bluesky_${user}_${post}`;
+    // media can be attached on its own or together with a quoted post
+    let embed = getPost.thread?.post?.embed;
+    if (embed?.$type === "app.bsky.embed.recordWithMedia#view") {
+        embed = embed.media;
+    }
 
-    switch (embedType) {
+    // users can be linked by their did, which has colons in it
+    const filename = `bluesky_${user.replaceAll(":", "_")}_${post}`;
+
+    switch (embed?.$type) {
         case "app.bsky.embed.video#view":
             return extractVideo({
-                media: getPost.thread?.post?.embed,
+                media: embed,
                 filename,
+                dispatcher,
             });
 
         case "app.bsky.embed.images#view":
             return extractImages({
-                getPost,
+                images: embed.images,
+                filename,
+                alwaysProxy
+            });
+
+        // posts with more than 4 images
+        case "app.bsky.embed.gallery#view":
+            return extractImages({
+                images: embed.items,
                 filename,
                 alwaysProxy
             });
 
         case "app.bsky.embed.external#view":
             return extractGif({
-                url: getPost?.thread?.post?.embed?.external?.uri,
-                filename,
-            });
-
-        case "app.bsky.embed.recordWithMedia#view":
-            if (getPost?.thread?.post?.embed?.media?.$type === "app.bsky.embed.external#view") {
-                return extractGif({
-                    url: getPost?.thread?.post?.embed?.media?.external?.uri,
-                    filename,
-                });
-            }
-            return extractVideo({
-                media: getPost.thread?.post?.embed?.media,
+                url: embed.external?.uri,
                 filename,
             });
     }
