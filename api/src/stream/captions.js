@@ -1,11 +1,12 @@
-import { Agent, request } from "undici";
+import { request } from "undici";
 import { create as contentDisposition } from "content-disposition-header";
 
 import { closeRequest, closeResponse } from "./shared.js";
 import { destroyInternalStream } from "./manage.js";
+import { createAgent, followRedirects } from "../misc/dispatcher.js";
 import { convertCaptions, mergeCaptionSegments } from "../processing/helpers/caption-formats.js";
 
-const defaultAgent = new Agent();
+const defaultAgent = followRedirects(createAgent(), 4);
 const maxCaptionSize = 8 * 1024 * 1024;
 
 const contentTypes = {
@@ -31,7 +32,6 @@ export default async function captions(streamInfo, res) {
         for (const url of urls) {
             const response = await request(url, {
                 signal,
-                maxRedirections: 4,
                 dispatcher: defaultAgent,
             });
 

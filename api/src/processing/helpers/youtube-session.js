@@ -1,10 +1,11 @@
 import * as cluster from "../../misc/cluster.js";
 
-import { Agent } from "undici";
+import { fetch } from "undici";
 import { env } from "../../config.js";
+import { createAgent } from "../../misc/dispatcher.js";
 import { Green, Yellow } from "../../misc/console-text.js";
 
-const defaultAgent = new Agent();
+const defaultAgent = createAgent();
 
 let session;
 

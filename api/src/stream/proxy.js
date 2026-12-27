@@ -1,11 +1,12 @@
-import { Agent, request } from "undici";
+import { request } from "undici";
 import { create as contentDisposition } from "content-disposition-header";
 
 import { destroyInternalStream } from "./manage.js";
 import { getHeaders, closeRequest, closeResponse, pipe } from "./shared.js";
+import { createAgent, followRedirects } from "../misc/dispatcher.js";
 import { describeError, getCompletion, logEvent } from "../misc/event-log.js";
 
-const defaultAgent = new Agent();
+const defaultAgent = followRedirects(createAgent(), 16);
 
 export default async function (streamInfo, res) {
     const abortController = new AbortController();
@@ -33,7 +34,6 @@ export default async function (streamInfo, res) {
                 Range: streamInfo.range
             },
             signal: abortController.signal,
-            maxRedirections: 16,
             dispatcher: defaultAgent,
         });
         status = statusCode;

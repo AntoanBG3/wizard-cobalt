@@ -1,6 +1,7 @@
 import { request } from "undici";
 import { Readable } from "node:stream";
 import { closeRequest, closeResponse, getHeaders, pipe } from "./shared.js";
+import { followRedirects } from "../misc/dispatcher.js";
 import { describeError, logEvent } from "../misc/event-log.js";
 import { handleHlsPlaylist, isHlsResponse, probeInternalHLSTunnel } from "./internal-hls.js";
 
@@ -54,9 +55,8 @@ async function* readChunks(streamInfo, size) {
                     ...getHeaders(streamInfo.service),
                     Range: `bytes=${read}-${end}`
                 },
-                dispatcher: streamInfo.dispatcher,
-                signal: streamInfo.controller.signal,
-                maxRedirections: 4
+                dispatcher: followRedirects(streamInfo.dispatcher, 4),
+                signal: streamInfo.controller.signal
             });
 
             if (chunk.statusCode === 403 && streamInfo.transplant && attempts++ < 3) {
@@ -175,9 +175,8 @@ async function handleGenericStream(streamInfo, res) {
                 ...Object.fromEntries(streamInfo.headers),
                 host: undefined
             },
-            dispatcher: streamInfo.dispatcher,
-            signal,
-            maxRedirections: 16
+            dispatcher: followRedirects(streamInfo.dispatcher, 16),
+            signal
         });
 
         status = fileResponse.statusCode;
@@ -251,9 +250,8 @@ export async function probeInternalTunnel(streamInfo, parentSignal) {
         const response = await request(streamInfo.url, {
             method: 'HEAD',
             headers,
-            dispatcher: streamInfo.dispatcher,
-            signal,
-            maxRedirections: 16
+            dispatcher: followRedirects(streamInfo.dispatcher, 16),
+            signal
         });
 
         status = response.statusCode;

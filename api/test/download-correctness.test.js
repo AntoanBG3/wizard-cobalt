@@ -131,3 +131,64 @@ for (const [name, contentType, path, service] of [
         assert.equal(await segment.text(), 'fixture segment');
     });
 }
+
+test('downloads follow redirects to another host and keep the range', async t => {
+    const ranges = [];
+    const origin = await serve(t, (app, origin) => {
+        const other = origin.replace('localhost', '127.0.0.1');
+        app.get('/start', (_, res) => res.redirect(`${other}/hop`));
+        app.get('/hop', (_, res) => res.redirect(307, '/file?signed=1'));
+        app.get('/file', (req, res) => {
+            ranges.push(req.headers.range);
+            res.status(206).set('Content-Range', 'bytes 2-4/7').type('video/mp4').send('xtu');
+        });
+        // straight from the source, and through an internal tunnel
+        app.get('/direct', (_, res) => stream(res, {
+            type: 'proxy', urls: origin + '/start', range: 'bytes=2-4', filename: 'video.mp4',
+        }));
+        app.get('/tunneled', (_, res) => stream(res, {
+            type: 'proxy', urls: createInternalStream(origin + '/start', { headers: {} }),
+            range: 'bytes=2-4', filename: 'video.mp4',
+        }));
+    });
+    for (const path of ['/direct', '/tunneled']) {
+        const response = await fetch(origin + path);
+        assert.equal(response.status, 206, path);
+        assert.equal(response.headers.get('content-range'), 'bytes 2-4/7');
+        assert.equal(await response.text(), 'xtu');
+    }
+    // the test's /itunnel doesn't pass on request headers, unlike the real one
+    assert.deepEqual(ranges, ['bytes=2-4', undefined]);
+});
+
+test('a chunk that redirects is still downloaded', async t => {
+    const origin = await serve(t, app => {
+        app.get('/video', (req, res) => {
+            if (req.method === 'HEAD') {
+                return res.set('Content-Length', '7').end();
+            }
+            res.redirect('/edge');
+        });
+        app.get('/edge', (_, res) => {
+            res.status(206).set('Content-Range', 'bytes 0-6/7').send('fixture');
+        });
+    });
+    const response = await fetch(createInternalStream(origin + '/video', { service: 'youtube' }));
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), 'fixture');
+});
+
+test('a source that never stops redirecting is an error, not a file', async t => {
+    let hops = 0;
+    const origin = await serve(t, (app, origin) => {
+        app.get('/loop', (_, res) => res.redirect(`/loop?${++hops}`));
+        app.get('/download', (_, res) => stream(res, {
+            type: 'proxy', urls: origin + '/loop', filename: 'video.mp4',
+        }));
+    });
+    const response = await fetch(origin + '/download');
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.get('content-disposition'), null);
+    await response.text();
+    assert.equal(hops, 17);
+});

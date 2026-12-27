@@ -10,6 +10,7 @@ import { closeRequest } from "./shared.js";
 import { decryptStream, encryptStream } from "../misc/crypto.js";
 import { hashHmac } from "../security/secrets.js";
 import { zip } from "../misc/utils.js";
+import { freebindOptions } from "../misc/dispatcher.js";
 
 // optional dependency
 const freebind = env.freebindCIDR && await import('freebind').catch(() => {});
@@ -145,7 +146,7 @@ export function createInternalStream(url, obj = {}, isSubtitles) {
 
     let dispatcher = obj.dispatcher;
     if (obj.requestIP) {
-        dispatcher = freebind?.dispatcherFromIP(obj.requestIP, { strict: false })
+        dispatcher = freebind?.dispatcherFromIP(obj.requestIP, freebindOptions)
     }
 
     const streamID = nanoid();
