@@ -195,8 +195,8 @@ async function handleGenericStream(streamInfo, res) {
         const fileResponse = await request(streamInfo.url, {
             headers: {
                 ...Object.fromEntries(streamInfo.headers),
-                // bilibili also checks the referer and the user agent of whole files
-                ...(streamInfo.service === 'bilibili' && getHeaders('bilibili')),
+                // some sites refuse to serve ffmpeg, or need a referer
+                ...getHeaders(streamInfo.service),
                 host: undefined
             },
             dispatcher: followRedirects(streamInfo.dispatcher, 16),
