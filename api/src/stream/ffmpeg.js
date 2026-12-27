@@ -262,9 +262,14 @@ const convertAudio = async (streamInfo, res) => {
     const isLossless = streamInfo.audioFormat === 'wav' || streamInfo.audioFormat === 'flac';
     const clipStart = getClipStart(streamInfo);
     const clipDuration = getClipDuration(streamInfo);
+    // ffmpeg finds nothing after seeking in soundcloud's streams,
+    // so the part before the clip has to be read and dropped
+    const seek = clipStart !== undefined ? ['-ss', String(clipStart)] : [];
+    const canSeekInput = !(streamInfo.isHLS && streamInfo.service === 'soundcloud');
     const args = [
-        ...(clipStart !== undefined ? ['-ss', String(clipStart)] : []),
+        ...(canSeekInput ? seek : []),
         '-i', streamInfo.urls,
+        ...(canSeekInput ? [] : seek),
         '-vn',
         ...(streamInfo.audioCopy
             ? ['-c:a', 'copy']
