@@ -1,4 +1,4 @@
-import { commandOptions, createClient } from "redis";
+import { createClient, RESP_TYPES } from "redis";
 import { env } from "../config.js";
 import { Store } from "./base-store.js";
 
@@ -27,10 +27,9 @@ export default class RedisStore extends Store {
         await this.#connected;
 
         const valueType = await this.#client.get(this.#keyOf(key) + '_t');
-        const value = await this.#client.get(
-            commandOptions({ returnBuffers: true }),
-            this.#keyOf(key)
-        );
+        const value = await this.#client
+            .withTypeMapping({ [RESP_TYPES.BLOB_STRING]: Buffer })
+            .get(this.#keyOf(key));
 
         if (!value) {
             return null;
