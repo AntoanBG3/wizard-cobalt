@@ -6,6 +6,12 @@ import { services } from "./service-config.js";
 import { getRedirectingURL } from "../misc/utils.js";
 import { friendlyServiceName } from "./service-alias.js";
 
+// "share" links of instagram highlights have base64 of "highlight:<id>" in them
+function getSharedHighlightId(token) {
+    // the padding may be url-encoded
+    return Buffer.from(token.split(/[=%]/)[0], 'base64url').toString().match(/^highlight:(\d+)$/)?.[1];
+}
+
 function aliasURL(url) {
     assert(url instanceof URL);
 
@@ -84,6 +90,12 @@ function aliasURL(url) {
         case "ddinstagram":
             if (services.instagram.altDomains.includes(host.domain) && [null, 'd', 'g'].includes(host.subdomain)) {
                 url.hostname = 'instagram.com';
+            }
+            // fallthrough
+        case "instagram":
+            if (parts[1] === 's' && parts[2]) {
+                const highlightId = getSharedHighlightId(parts[2]);
+                if (highlightId) url.pathname = `/stories/highlights/${highlightId}`;
             }
             break;
 

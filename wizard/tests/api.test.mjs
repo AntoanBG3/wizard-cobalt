@@ -609,6 +609,17 @@ test("Instagram supports business story HTML fallback, max-res photos, and highl
     assert.equal(hl.body.status, "picker");
     assert.deepEqual(hl.body.picker.map(i => i.type), ["photo", "video"]);
     assert.equal(hl.body.picker[0].url, source + "/image.jpg");
+
+    // what the app's share button gives: base64 of "highlight:179000111"
+    const shared = await submit("https://www.instagram.com/s/aGlnaGxpZ2h0OjE3OTAwMDExMQ==?igsh=fixture", { alwaysProxy: false });
+    assert.equal(shared.status, 200, JSON.stringify(shared.body));
+    assert.deepEqual(shared.body.picker.map(i => i.type), ["photo", "video"]);
+
+    for (const token of ["bm9wZToxMjM", "%E0%A4%A"]) {
+        const other = await submit(`https://www.instagram.com/s/${token}`);
+        assert.equal(other.status, 400);
+        assert.equal(other.body.error.code, "error.api.link.unsupported");
+    }
 });
 
 test("Vimeo falls back to player config when OAuth fails", async () => {
