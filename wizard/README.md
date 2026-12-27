@@ -40,7 +40,9 @@ The totals hold service names, error codes, and numbers only:
 
 ## Images and CI
 
-`.github/workflows/wizard.yml` runs on every push to `main`, weekly on Monday, and on manual `workflow_dispatch`. A manual run on another branch stops after step 3, so it can be used to check a branch without deploying it.
+`.github/workflows/wizard.yml` runs on pull requests, on every push to `main`, weekly on Monday, and on manual `workflow_dispatch`. A pull request, or a manual run on another branch, stops after step 3, so it checks a branch without deploying it.
+
+A push to `main` skips step 3 when a pull request's run passed in the last 3 days with exactly the same files, upstream's included. The images are still built, because they carry the merge commit.
 
 1. Checks out the repository with full history and merges `imputnet/cobalt:main`. A merge conflict fails the build for manual resolution.
 2. Builds the API and page Docker images from this repository.
