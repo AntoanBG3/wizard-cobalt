@@ -334,9 +334,10 @@ export const runAPI = async (express, app, __dirname, isPrimary = true) => {
     });
 
     app.post('/', async (req, res) => {
+        // undefined if the request had no body
         const request = req.body;
 
-        if (!request.url) {
+        if (!request?.url) {
             return fail(res, "error.api.link.missing");
         }
 
@@ -469,7 +470,7 @@ export const runAPI = async (express, app, __dirname, isPrimary = true) => {
         res.status(404).end();
     })
 
-    app.get('/*', (req, res) => {
+    app.get('/{*path}', (req, res) => {
         res.redirect('/');
     })
 

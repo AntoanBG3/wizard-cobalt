@@ -25,9 +25,11 @@ updates:
       - dependency-type: production
     commit-message:
       prefix: deps
+    # New major versions get a PR each: they can need code changes, and one that fails shouldn't hold up the rest.
     groups:
       npm:
         patterns: ['*']
+        update-types: [minor, patch]
       security:
         applies-to: security-updates
         patterns: ['*']
