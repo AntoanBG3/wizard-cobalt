@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 
 import { env } from "../config.js";
 import { createResponse } from "../processing/request.js";
+import { freebindOptions } from "../misc/dispatcher.js";
 import { describeError, logEvent } from "../misc/event-log.js";
 
 import { testers } from "./service-patterns.js";
@@ -45,7 +46,7 @@ export default async function({ host, patternMatch, params, authType, requestId 
         }
 
         requestIP = freebind.ip.random(env.freebindCIDR);
-        dispatcher = freebind.dispatcherFromIP(requestIP, { strict: false });
+        dispatcher = freebind.dispatcherFromIP(requestIP, freebindOptions);
     }
 
     let r;

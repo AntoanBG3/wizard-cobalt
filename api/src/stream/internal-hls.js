@@ -1,6 +1,7 @@
 import HLS from "hls-parser";
 import { createInternalStream } from "./manage.js";
 import { request } from "undici";
+import { followRedirects } from "../misc/dispatcher.js";
 
 function resolveURI(uri, base, service) {
     const url = new URL(uri, base);
@@ -103,6 +104,7 @@ export async function handleHlsPlaylist(streamInfo, req, res) {
 async function getSegmentSize(url, config) {
     const { body, headers, statusCode } = await request(url, {
         ...config,
+        dispatcher: followRedirects(config.dispatcher, 16),
         headers: { ...config.headers, range: 'bytes=0-0' }
     });
 
@@ -127,7 +129,7 @@ export async function probeInternalHLSTunnel(streamInfo) {
         if (!headers[key]) delete headers[key];
     });
 
-    const config = { headers, dispatcher, signal, maxRedirections: 16 };
+    const config = { headers, dispatcher, signal };
     const manifestResponse = await fetch(url, config);
     if (!manifestResponse.ok) {
         await manifestResponse.body?.cancel();

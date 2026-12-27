@@ -1,7 +1,6 @@
 import cors from "cors";
 import http from "node:http";
 import { rateLimit } from "express-rate-limit";
-import { setGlobalDispatcher, EnvHttpProxyAgent } from "undici";
 import { getCommit, getBranch, getRemote, getVersion } from "@imput/version-info";
 
 import jwt from "../security/jwt.js";
@@ -15,6 +14,7 @@ import { hashHmac } from "../security/secrets.js";
 import { createRequestId, describeError, getCompletion, logEvent } from "../misc/event-log.js";
 import { countRequests, startDailyTotals } from "../misc/daily-totals.js";
 import { createStore } from "../store/redis-ratelimit.js";
+import { setGlobalProxy } from "../misc/dispatcher.js";
 import { randomizeCiphers } from "../misc/randomize-ciphers.js";
 import { verifyTurnstileToken } from "../security/turnstile.js";
 import { friendlyServiceName } from "../processing/service-alias.js";
@@ -484,14 +484,7 @@ export const runAPI = async (express, app, __dirname, isPrimary = true) => {
 
     env.subscribe(['externalProxy', 'httpProxyValues'], () => {
         // TODO: remove env.externalProxy in a future version
-        const options = {};
-        if (env.externalProxy) {
-            options.httpProxy = env.externalProxy;
-        }
-
-        setGlobalDispatcher(
-            new EnvHttpProxyAgent(options)
-        );
+        setGlobalProxy(env.externalProxy || undefined);
     });
 
     http.createServer(app).listen({
