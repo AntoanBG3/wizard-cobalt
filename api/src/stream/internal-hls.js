@@ -59,9 +59,9 @@ const HLS_MIME_TYPES = ["application/vnd.apple.mpegurl", "audio/mpegurl", "appli
 export function isHlsResponse(req, streamInfo) {
     const mime = req.headers['content-type']?.split(';', 1)[0].trim().toLowerCase();
     return HLS_MIME_TYPES.includes(mime)
-        // bluesky's cdn responds with wrong content-type for the hls playlist,
-        // so we enforce it here until they fix it
-        || (streamInfo.service === 'bsky' && new URL(streamInfo.url).pathname.endsWith('.m3u8'));
+        // the cdns of bluesky and dailymotion respond with
+        // a wrong content-type for hls playlists
+        || new URL(streamInfo.url).pathname.endsWith('.m3u8');
 }
 
 export async function handleHlsPlaylist(streamInfo, req, res) {

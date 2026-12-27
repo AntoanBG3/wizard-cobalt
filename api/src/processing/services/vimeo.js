@@ -104,6 +104,12 @@ const getDirectLink = async (data, quality, subtitleLang, dispatcher) => {
 
     if (!match) return;
 
+    // some videos have direct links that vimeo refuses to serve
+    const isAvailable = await fetch(match.link, { method: 'HEAD', dispatcher })
+                            .then(r => r.ok)
+                            .catch(() => false);
+    if (!isAvailable) return;
+
     let subtitles;
     if (subtitleLang && data.config_url) {
         const config = await fetch(data.config_url, { dispatcher })
@@ -176,6 +182,9 @@ const fromPlayerConfig = async (configURL, obj, { allowProgressive = false } = {
             };
         }
     }
+
+    // the hls streams of protected videos are encrypted
+    if (api.request?.drm) return { error: "content.drm" };
 
     const urlMasterHLS = pickHlsMasterUrl(api.request?.files?.hls);
     if (!urlMasterHLS) return;
@@ -254,6 +263,11 @@ export default async function(obj) {
         }
     }
 
+    // mature and unrated videos are only available with an account
+    if (info?.error_code === 5460) {
+        return { error: "content.video.age" };
+    }
+
     const hasApiInfo = Boolean(info && !info.error_code);
     let response;
 
@@ -261,7 +275,7 @@ export default async function(obj) {
         if (obj.isAudioOnly) {
             response = await fromPlayerConfig(info.config_url, { ...obj, quality });
         }
-        if (!response) {
+        if (!response || response.error === "content.drm") {
             response = await getDirectLink(info, quality, obj.subtitleLang, obj.dispatcher);
         }
         if (!response && info.config_url) {

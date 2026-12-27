@@ -115,7 +115,7 @@ export default async function(obj) {
         return { error: "content.paid" };
     }
 
-    if (!json.media?.transcodings || !json.media?.transcodings.length === 0) {
+    if (!json.media?.transcodings?.length) {
         return { error: "fetch.empty" };
     }
 
@@ -137,7 +137,10 @@ export default async function(obj) {
     }
 
     if (!selectedStream) {
-        return { error: "fetch.empty" };
+        const isProtected = json.media.transcodings.some(
+            t => t?.format?.protocol?.includes('encrypted')
+        );
+        return { error: isProtected ? "content.drm" : "fetch.empty" };
     }
 
     const fileUrl = new URL(selectedStream.url);

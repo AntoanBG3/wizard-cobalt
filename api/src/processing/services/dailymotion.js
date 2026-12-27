@@ -32,7 +32,21 @@ const getToken = async (dispatcher) => {
     }
 }
 
-export default async function({ id, isAudioOnly, dispatcher }) {
+// the short side is what names the quality, for example 720p in a vertical video
+const getHeight = ({ resolution }) => Math.min(resolution?.width, resolution?.height);
+
+const pickVariant = (variants, quality) => {
+    const best = variants.reduce((a, b) => a.bandwidth > b.bandwidth ? a : b);
+    if (quality === "max" || !(getHeight(best) > Number(quality))) return best;
+
+    const matching = variants.filter(v => getHeight(v) <= Number(quality));
+    if (matching.length) {
+        return matching.reduce((a, b) => a.bandwidth > b.bandwidth ? a : b);
+    }
+    return variants.reduce((a, b) => a.bandwidth < b.bandwidth ? a : b);
+}
+
+export default async function({ id, quality, isAudioOnly, dispatcher }) {
     const token = await getToken(dispatcher);
     if (!token) return { error: "fetch.fail" };
 
@@ -89,8 +103,7 @@ export default async function({ id, isAudioOnly, dispatcher }) {
     const pool = avcVariants.length ? avcVariants : variants;
     if (!pool.length) return { error: "fetch.empty" };
 
-    const bestQuality = pool.reduce((a, b) => a.bandwidth > b.bandwidth ? a : b);
-    if (!bestQuality) return { error: "fetch.empty" };
+    const bestQuality = pickVariant(pool, isAudioOnly ? "max" : quality);
 
     const audioTrackUri = bestQuality.audio?.[0]?.uri;
     const hasAudioCodec = !bestQuality.codecs || AUDIO_CODEC_RE.test(bestQuality.codecs);
@@ -110,6 +123,7 @@ export default async function({ id, isAudioOnly, dispatcher }) {
 
     const width = bestQuality.resolution?.width;
     const height = bestQuality.resolution?.height;
+    const qualityHeight = getHeight(bestQuality);
 
     return {
         urls,
@@ -120,7 +134,7 @@ export default async function({ id, isAudioOnly, dispatcher }) {
             title: fileMetadata.title,
             author: fileMetadata.artist,
             resolution: width && height ? `${width}x${height}` : undefined,
-            qualityLabel: height ? `${height}p` : undefined,
+            qualityLabel: qualityHeight ? `${qualityHeight}p` : undefined,
             extension: 'mp4'
         },
         fileMetadata

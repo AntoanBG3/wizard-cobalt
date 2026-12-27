@@ -28,6 +28,8 @@ const convertMetadataToFFmpeg = (metadata) => {
     const args = [];
 
     for (const [ name, value ] of Object.entries(metadata)) {
+        if (!value) continue;
+
         if (metadataTags.has(name)) {
             if (name === "sublanguage") {
                 args.push('-metadata:s:s:0', `language=${value}`);
