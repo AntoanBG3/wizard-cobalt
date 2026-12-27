@@ -69,6 +69,16 @@ const findReel = (data) => {
     }
 }
 
+const findPageMedia = (data) => {
+    if (!data || typeof data !== 'object') return;
+    if (data.xig_polaris_media) return data.xig_polaris_media;
+
+    for (const value of Object.values(data)) {
+        const media = findPageMedia(value);
+        if (media) return media;
+    }
+}
+
 const pickLargestCandidate = (candidates) => {
     if (!Array.isArray(candidates) || !candidates.length) return;
     return candidates.reduce((best, cur) => {
@@ -273,6 +283,26 @@ export default function instagram(obj) {
             if (post?.urls || post?.picker?.length) return post;
         } catch {
             // The embed can still resolve malformed or incomplete web responses.
+        }
+    }
+
+    // visitors without an account get the media along with the page of the post,
+    // including videos that the methods below only have the cover of
+    async function requestPage(id) {
+        const html = await fetch(`https://www.instagram.com/p/${id}/`, {
+            headers: embedHeaders,
+            dispatcher
+        }).then(r => r.text());
+
+        if (html.includes('"polaris.privatePostPage"')) {
+            return { error: 'content.post.private' };
+        }
+
+        for (const [, json] of html.matchAll(/<script type="application\/json"[^>]*>(.*?)<\/script>/gs)) {
+            if (!json.includes('"xig_polaris_media"')) continue;
+
+            const media = findPageMedia(JSON.parse(json))?.if_not_gated_logged_out;
+            if (media?.code === id) return media;
         }
     }
 
@@ -491,7 +521,8 @@ export default function instagram(obj) {
             }
         }
 
-        const bestDisplayUrl = pickLargestDisplayUrl(shortcodeMedia);
+        // don't pass off the cover of a video as the post itself
+        const bestDisplayUrl = !shortcodeMedia?.is_video && pickLargestDisplayUrl(shortcodeMedia);
         if (bestDisplayUrl) {
             return {
                 urls: bestDisplayUrl,
@@ -561,6 +592,13 @@ export default function instagram(obj) {
             !Object.hasOwn(data, "gql_data") ||
             Boolean(data.gql_data?.shortcode_media || data.gql_data?.xdt_shortcode_media)
         );
+        // graphql leaves out the links of some videos
+        const hasVideos = data => {
+            if (!hasData(data)) return false;
+            const media = data.gql_data?.shortcode_media || data.gql_data?.xdt_shortcode_media;
+            const items = media?.edge_sidecar_to_children?.edges?.map(e => e.node) || [media];
+            return items.every(item => !item?.is_video || item.video_url);
+        };
         let data, result;
         try {
             const cookie = getCookie('instagram');
@@ -591,13 +629,22 @@ export default function instagram(obj) {
             // which must not prevent the next one from being tried
             const ignoreError = () => {};
 
+            // web page of the post
+            if (!hasData(data)) {
+                data = await requestPage(id).catch(ignoreError);
+                if (data?.error) return data;
+            }
+
             // html embed (no cookie, cookie)
             if (!hasData(data)) data = await requestHTML(id).catch(ignoreError);
             if (!hasData(data) && cookie) data = await requestHTML(id, cookie).catch(ignoreError);
 
             // web app graphql api (no cookie, cookie)
             if (!hasData(data)) data = await requestGQL(id).catch(ignoreError);
-            if (!hasData(data) && cookie) data = await requestGQL(id, cookie).catch(ignoreError);
+            if (!hasVideos(data) && cookie) {
+                const cookieData = await requestGQL(id, cookie).catch(ignoreError);
+                if (hasData(cookieData)) data = cookieData;
+            }
         } catch {}
 
         if (!hasData(data)) {
