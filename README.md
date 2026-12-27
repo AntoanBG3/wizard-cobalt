@@ -5,7 +5,7 @@ Self-hosted media downloader API and lightweight Windows 98 web client, forked f
 [![wizard images](https://github.com/AntoanBG3/wizard-cobalt/actions/workflows/wizard.yml/badge.svg)](https://github.com/AntoanBG3/wizard-cobalt/actions/workflows/wizard.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
-This is a maintained public fork of [imputnet/cobalt](https://github.com/imputnet/cobalt). The `main` branch automatically merges upstream `main` weekly, runs 80 offline API and FFmpeg regression tests alongside Playwright Chromium and WebKit smoke tests, and publishes verified Docker images to GitHub Container Registry.
+This is a maintained public fork of [imputnet/cobalt](https://github.com/imputnet/cobalt). It is developed on its own: changes from upstream are picked by hand, not merged automatically. Every change to `main` runs offline API and FFmpeg regression tests alongside Playwright Chromium and WebKit smoke tests, and publishes verified Docker images to GitHub Container Registry.
 
 ## Quickstart
 
@@ -174,7 +174,7 @@ In addition to upstream variables in [docs/api-env-variables.md](docs/api-env-va
 
 ## Documentation
 
-- [wizard/README.md](wizard/README.md) — Fork architecture, upstream merge workflow, local tests, CI deploy, and rollback guide
+- [wizard/README.md](wizard/README.md) — Fork architecture, taking changes from upstream, local tests, CI deploy, and rollback guide
 - [docs/api.md](docs/api.md) — Core cobalt HTTP API specification
 - [docs/api-env-variables.md](docs/api-env-variables.md) — Upstream API environment variables
 - [docs/run-an-instance.md](docs/run-an-instance.md) — Upstream self-hosting guide
