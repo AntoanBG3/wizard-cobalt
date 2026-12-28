@@ -234,6 +234,8 @@ const remux = async (streamInfo, res) => {
 
     if (format === 'mp4') {
         args.push('-movflags', 'faststart+frag_keyframe+empty_moov');
+        // some of twitter's videos use a time unit that players can't handle
+        if (streamInfo.service === 'twitter') args.push('-video_track_timescale', '90000');
     }
 
     if (streamInfo.type !== 'mute' && streamInfo.isHLS && hlsExceptions.has(streamInfo.service)) {
