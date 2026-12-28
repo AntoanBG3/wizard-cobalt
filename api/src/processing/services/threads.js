@@ -172,7 +172,8 @@ function extractPost(post, id, { alwaysProxy } = {}) {
     return { error: "fetch.empty" };
 }
 
-async function getPost({ user, postId, dispatcher }) {
+// threads redirects to the right author if the username is wrong
+async function getPost({ user = '_', postId, dispatcher }) {
     let html;
     try {
         const response = await fetch(
@@ -211,7 +212,7 @@ async function getPost({ user, postId, dispatcher }) {
 }
 
 export default async function threads({ user, postId, alwaysProxy, dispatcher }) {
-    if (!user || !postId) return { error: "fetch.empty" };
+    if (!postId) return { error: "fetch.empty" };
 
     const post = await getPost({ user, postId, dispatcher });
     if (post.error) return post;

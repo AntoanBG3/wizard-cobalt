@@ -27,6 +27,12 @@ function aliasURL(url) {
             }
             break;
 
+        case "youtube-nocookie":
+            if (host.tld === 'com') {
+                url.hostname = 'youtube.com';
+            }
+            break;
+
         case "youtu":
             if (url.hostname === 'youtu.be' && parts.length >= 2) {
                 /* youtu.be urls can be weird, e.g. https://youtu.be/<id>//asdasd// still works
@@ -47,27 +53,46 @@ function aliasURL(url) {
 
         case "vxtwitter":
         case "fixvx":
+        case "fxtwitter":
+        case "fixupx":
         case "x":
-            if (services.twitter.altDomains.includes(url.hostname)) {
+            if (services.twitter.altDomains.includes(host.domain)
+                && [null, 'www', 'mobile', 'm'].includes(host.subdomain)) {
                 url.hostname = 'twitter.com';
             }
             break;
 
         case "twitch":
             if (url.hostname === 'clips.twitch.tv' && parts.length >= 2) {
-                url = new URL(`https://twitch.tv/_/clip/${parts[1]}`);
+                const clip = parts[1] === 'embed' && url.searchParams.get('clip') || parts[1];
+                url = new URL(`https://twitch.tv/_/clip/${encodeURIComponent(clip)}`);
+            } else if (url.hostname === 'player.twitch.tv' && url.searchParams.get('video')) {
+                const vodId = url.searchParams.get('video').replace(/^v/, '');
+                url = new URL(`https://twitch.tv/videos/${encodeURIComponent(vodId)}`);
             }
             break;
 
         case "bilibili":
             if (host.tld === 'tv') {
                 url = new URL(`https://bilibili.com/_tv${url.pathname}`);
+            } else if (url.searchParams.get('bvid')) {
+                // embeds, playlists and event pages
+                const part = url.searchParams.get('p') || url.searchParams.get('page');
+                url = new URL(`https://bilibili.com/video/${encodeURIComponent(url.searchParams.get('bvid'))}`);
+                if (part) url.searchParams.set('p', part);
             }
             break;
 
         case "b23":
             if (url.hostname === 'b23.tv' && parts.length === 2) {
                 url = new URL(`https://bilibili.com/_shortLink/${parts[1]}`);
+            }
+            break;
+
+        case "dailymotion":
+            // embeds, and videos opened from a playlist
+            if (url.searchParams.get('video')) {
+                url = new URL(`https://dailymotion.com/video/${encodeURIComponent(url.searchParams.get('video'))}`);
             }
             break;
 
@@ -79,11 +104,21 @@ function aliasURL(url) {
 
         case "facebook":
         case "fb":
+            if (url.pathname === '/plugins/video.php' && URL.canParse(url.searchParams.get('href'))) {
+                const video = new URL(url.searchParams.get('href'));
+                if (psl.parse(video.hostname).domain === 'facebook.com') url = video;
+            }
             if (url.searchParams.get('v')) {
                 url = new URL(`https://web.facebook.com/user/videos/${url.searchParams.get('v')}`);
             }
             if (url.hostname === 'fb.watch') {
                 url = new URL(`https://web.facebook.com/_shortLink/${parts[1]}`);
+            }
+            break;
+
+        case "instagr":
+            if (services.instagram.altDomains.includes(host.domain) && [null, 'www'].includes(host.subdomain)) {
+                url.hostname = 'instagram.com';
             }
             break;
 
@@ -101,11 +136,26 @@ function aliasURL(url) {
 
         case "vk":
         case "vkvideo":
-            if (services.vk.altDomains.includes(url.hostname)) {
+            // vkvideo.ru has a subdomain for every section, such as vksport
+            if (services.vk.altDomains.includes(host.domain)
+                && (host.sld === 'vkvideo' || [null, 'www', 'm'].includes(host.subdomain))) {
                 url.hostname = 'vk.com';
             }
             if (url.searchParams.get('z')) {
-                url = new URL(`https://vk.com/${url.searchParams.get('z')}`);
+                // the place that the video was opened from can follow its id
+                url = new URL(`https://vk.com/${url.searchParams.get('z').split('/')[0]}`);
+            } else if (url.pathname === '/video_ext.php') {
+                const { oid, id } = Object.fromEntries(url.searchParams);
+                url = new URL(`https://vk.com/video${encodeURIComponent(oid)}_${encodeURIComponent(id)}`);
+            } else if (parts[1] === 'playlist' && parts[3]) {
+                url.pathname = `/${parts[3]}`;
+            }
+            break;
+
+        case "vimeo":
+            // unlisted videos have their key either in the path or in the query
+            if (url.searchParams.get('h') && /^\d+$/.test(parts.at(-1))) {
+                url.pathname = `/${parts.at(-1)}/${encodeURIComponent(url.searchParams.get('h'))}`;
             }
             break;
 
@@ -121,6 +171,8 @@ function aliasURL(url) {
             to https://reddit.com/video/<id>.*/
             if (url.hostname === "v.redd.it" && parts.length === 2) {
                 url = new URL(`https://www.reddit.com/video/${parts[1]}`);
+            } else if ([null, 'www'].includes(host.subdomain) && host.tld === 'it' && parts.length === 2) {
+                url = new URL(`https://www.reddit.com/comments/${parts[1]}`);
             }
             break;
 
