@@ -38,6 +38,8 @@ const MESSAGES = {
     "error.api.content.too_long": "That video is longer than this server allows.",
     "error.api.content.region": "That content is blocked in this server's region.",
     "error.api.content.paid": "That content is behind a paywall.",
+    "error.api.content.video.age": "That video is age restricted.",
+    "error.api.content.drm": "That content is copy-protected (DRM), so it can't be downloaded.",
     "error.api.fetch.fail": "The site didn't answer properly. Try again in a bit.",
     "error.api.fetch.critical": "The site changed something and this download broke.",
     "error.api.fetch.empty": "The site returned nothing to download.",

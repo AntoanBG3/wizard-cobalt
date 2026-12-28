@@ -126,7 +126,8 @@ export default async function ({ ownerId, videoId, accessKey, quality, subtitleL
     if (!url) return { error: "fetch.fail" };
 
     const fileMetadata = {
-        title: video.title.trim(),
+        // clips can be posted without a title
+        title: video.title?.trim(),
     }
 
     let subtitles;

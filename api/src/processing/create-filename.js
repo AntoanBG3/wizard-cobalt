@@ -30,7 +30,7 @@ export default (f, style, isAudioOnly, isAudioMuted) => {
     let classicTags = [...infoBase];
     let basicTags = [];
 
-    let title = sanitizeString(f.title);
+    let title = sanitizeString(f.title || infoBase.join('_'));
 
     if (f.author) {
         title += ` - ${sanitizeString(f.author)}`;

@@ -276,6 +276,7 @@ export default async function({ host, patternMatch, params, authType, requestId 
             case "dailymotion":
                 r = await dailymotion({
                     ...patternMatch,
+                    quality: params.videoQuality,
                     isAudioOnly,
                     dispatcher,
                 });
