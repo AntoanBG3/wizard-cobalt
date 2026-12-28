@@ -23,7 +23,7 @@ const TWITTER_EPOCH = 1288834974657n;
 const badContainerStart = new Date(1701446400000);
 const badContainerEnd = new Date(1702605600000);
 
-function needsFixing(media) {
+function hasBrokenContainer(media) {
     const representativeId = media.source_status_id_str ?? media.id_str;
 
     // syndication api doesn't have media ids in its response,
@@ -35,6 +35,29 @@ function needsFixing(media) {
     );
     return mediaTimestamp > badContainerStart && mediaTimestamp < badContainerEnd
 }
+
+// twitter gives some videos a time unit so small that their length doesn't fit
+// in 32 bits, and many players then stutter, lose the video or show a wrong length
+async function hasHugeTimestamps(url, dispatcher) {
+    const header = await fetch(url, {
+        headers: { "user-agent": genericUserAgent, range: "bytes=0-2047" },
+        dispatcher
+    }).then(async r => {
+        if (r.status === 206) return Buffer.from(await r.arrayBuffer());
+        await r.body?.cancel();
+    }).catch(() => {});
+
+    // the first track is always the video one
+    const box = header?.indexOf("mdhd") ?? -1;
+    if (box === -1 || header.length < box + 32) return false;
+
+    // the length is stored in 64 bits only if it has to be
+    const isLong = header[box + 4] === 1;
+    return isLong || header.readUInt32BE(box + 20) > 0x7fffffff;
+}
+
+const needsFixing = async (media, url, dispatcher) =>
+    hasBrokenContainer(media) || await hasHugeTimestamps(url, dispatcher);
 
 function bestQuality(arr) {
     return stripVideoURL(
@@ -314,9 +337,10 @@ export default async function({ id, index, toGif, dispatcher, alwaysProxy, subti
                 }
             }
 
+            const videoUrl = bestQuality(mediaItem.video_info.variants);
             return {
-                type: subtitles || needsFixing(mediaItem) ? "remux" : "proxy",
-                urls: bestQuality(mediaItem.video_info.variants),
+                type: subtitles || await needsFixing(mediaItem, videoUrl, dispatcher) ? "remux" : "proxy",
+                urls: videoUrl,
                 filename: `twitter_${id}.mp4`,
                 audioFilename: `twitter_${id}_audio`,
                 isGif: mediaItem.type === "animated_gif",
@@ -327,7 +351,7 @@ export default async function({ id, index, toGif, dispatcher, alwaysProxy, subti
             const proxyThumb = (url, i) =>
                 proxyMedia(url, `twitter_${id}_${i + 1}.${getFileExt(url)}`);
 
-            const picker = media.map((content, i) => {
+            const picker = await Promise.all(media.map(async (content, i) => {
                 if (content.type === "photo") {
                     let url = `${content.media_url_https}?name=4096x4096`;
                     let proxiedImage = proxyThumb(url, i);
@@ -348,7 +372,7 @@ export default async function({ id, index, toGif, dispatcher, alwaysProxy, subti
                 let type = "video";
                 if (shouldRenderGif) type = "gif";
 
-                if (needsFixing(content) || shouldRenderGif) {
+                if (shouldRenderGif || await needsFixing(content, url, dispatcher)) {
                     url = createStream({
                         service: "twitter",
                         type: shouldRenderGif ? "gif" : "remux",
@@ -364,7 +388,7 @@ export default async function({ id, index, toGif, dispatcher, alwaysProxy, subti
                     url,
                     thumb: proxyThumb(content.media_url_https, i),
                 }
-            });
+            }));
             return { picker };
     }
 }
