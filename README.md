@@ -1,11 +1,13 @@
-# cobalt (wizard fork)
+# wizard-cobalt
 
-Self-hosted media downloader API and lightweight Windows 98 web client, forked from upstream `imputnet/cobalt` with bug fixes, extractor repairs, new audio/clip modes, and rate-limit hardening.
+Self-hosted media downloader API with a lightweight Windows 98 web page.
+
+**Based on [cobalt](https://github.com/imputnet/cobalt) by [imput](https://github.com/imputnet).** Most of the API is their work. This is a separate project that started from their code and has since gone its own way. It is not cobalt, and it is not affiliated with or endorsed by imput.
 
 [![wizard images](https://github.com/AntoanBG3/wizard-cobalt/actions/workflows/wizard.yml/badge.svg)](https://github.com/AntoanBG3/wizard-cobalt/actions/workflows/wizard.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
-This is a maintained public fork of [imputnet/cobalt](https://github.com/imputnet/cobalt). It is developed on its own: changes from upstream are picked by hand, not merged automatically. Every change to `main` runs offline API and FFmpeg regression tests alongside Playwright Chromium and WebKit smoke tests, and publishes verified Docker images to GitHub Container Registry.
+It is developed on its own: changes from cobalt are picked by hand, not merged automatically. Every change to `main` runs offline API and FFmpeg regression tests alongside Playwright Chromium and WebKit smoke tests, and publishes verified Docker images to GitHub Container Registry.
 
 ## Quickstart
 
@@ -71,7 +73,7 @@ The first start builds the images, which takes a few minutes. To update later, r
 
 For local-only testing without Cloudflare Turnstile, omit `TURNSTILE_SITEKEY`, `TURNSTILE_SECRET`, and `JWT_SECRET`, set `CORS_WILDCARD: "1"`, and set `API_URL` to `http://localhost:9000/` in both services. The page is then at `http://localhost:8080/`.
 
-## What This Fork Adds
+## What Differs From cobalt
 
 ### Extractor Fixes and Additional Sources
 
@@ -101,11 +103,11 @@ For local-only testing without Cloudflare Turnstile, omit `TURNSTILE_SITEKEY`, `
 
 ### Lightweight Win98 Web Client (`cobalt-page`)
 
-The `wizard-cobalt-page` image serves a static [98.css](https://github.com/jdan/98.css) downloader page on Nginx as a lightweight alternative to the Svelte frontend. At container startup, `40-wizard-config.sh` writes `API_URL` into `config.js` and generates a strict `Content-Security-Policy` header locked to that API origin and Cloudflare Turnstile.
+The `wizard-cobalt-page` image serves a static [98.css](https://github.com/jdan/98.css) downloader page on Nginx in place of cobalt's Svelte frontend. At container startup, `40-wizard-config.sh` writes `API_URL` into `config.js` and generates a strict `Content-Security-Policy` header locked to that API origin and Cloudflare Turnstile.
 
 ## API Extensions
 
-This fork extends the standard cobalt `POST /` schema (documented in [docs/api.md](docs/api.md)) with the following options:
+The API keeps cobalt's `POST /` schema, so its clients still work, and adds the following options. [docs/api.md](docs/api.md) documents the whole API.
 
 | Field | Values / Type | Default | Description |
 |---|---|---|---|
@@ -159,7 +161,7 @@ curl -X POST https://dl-api.example.com/ \
 
 ## Additional Environment Variables
 
-In addition to upstream variables in [docs/api-env-variables.md](docs/api-env-variables.md), this fork's API image supports:
+In addition to the variables inherited from cobalt in [docs/api-env-variables.md](docs/api-env-variables.md), the API image supports:
 
 | Variable | Default | Description |
 |---|---|---|
@@ -174,17 +176,18 @@ In addition to upstream variables in [docs/api-env-variables.md](docs/api-env-va
 
 ## Documentation
 
-- [wizard/README.md](wizard/README.md) — Fork architecture, taking changes from upstream, local tests, CI deploy, and rollback guide
-- [docs/api.md](docs/api.md) — Core cobalt HTTP API specification
-- [docs/api-env-variables.md](docs/api-env-variables.md) — Upstream API environment variables
-- [docs/run-an-instance.md](docs/run-an-instance.md) — Upstream self-hosting guide
+- [wizard/README.md](wizard/README.md) — Architecture, taking changes from cobalt, local tests, CI deploy, and rollback guide
+- [docs/api.md](docs/api.md) — HTTP API specification
+- [docs/api-env-variables.md](docs/api-env-variables.md) — API environment variables inherited from cobalt
+- [docs/run-an-instance.md](docs/run-an-instance.md) — Self-hosting guide
 - [docs/protect-an-instance.md](docs/protect-an-instance.md) — Protecting an instance with Turnstile and API keys
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Reporting problems and opening pull requests
 
 ## Ethics
 
-cobalt makes saving publicly accessible media convenient and takes zero liability for what users download or redistribute. It does not cache downloaded media and works only with free, publicly accessible content.
+This project makes saving publicly accessible media convenient and takes no liability for what users download or redistribute. It does not cache downloaded media and works only with free, publicly accessible content.
 
-## License
+## Credits and License
 
-cobalt API and repository code are licensed under [AGPL-3.0](LICENSE) — every fork modification is published in source form in this repository.
+The API comes from [cobalt](https://github.com/imputnet/cobalt), © imput and contributors, licensed under [AGPL-3.0](LICENSE). The changes made here are published in this repository under the same license, and the git history keeps the original authors.
 The `98.css` stylesheet bundled in `cobalt-page` is licensed under the MIT License.

@@ -87,7 +87,7 @@ jobs:
             run: |
               docker build --pull --platform linux/amd64 -t "$IMAGE" \
                 --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-                --label "org.opencontainers.image.description=cobalt api (wizard fork)" \
+                --label "org.opencontainers.image.description=Media downloader api, based on cobalt" \
                 --label "org.opencontainers.image.licenses=AGPL-3.0" \
                 .
 
@@ -97,7 +97,7 @@ jobs:
             run: |
               docker build --pull --platform linux/amd64 -t "$IMAGE" -f wizard/page.Dockerfile \
                 --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-                --label "org.opencontainers.image.description=Win98-style downloader page for a cobalt api" \
+                --label "org.opencontainers.image.description=Win98-style downloader page" \
                 .
 
       # If either fails, the job stops here and nothing is published.

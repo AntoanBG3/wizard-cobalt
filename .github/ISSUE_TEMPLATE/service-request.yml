@@ -1,5 +1,5 @@
 name: service request
-description: "request service support in cobalt"
+description: "request support for a service"
 title: "add support for [service name]"
 labels: ["service request"]
 body:
@@ -7,8 +7,8 @@ body:
     attributes:
       value: |
         thanks for taking the time to make a service request!
-        before you start, please make to read the "adding features or support for services" section of
-        our [contributor guidelines](https://github.com/imputnet/cobalt/blob/main/CONTRIBUTING.md#adding-features-or-support-for-services) to make sure your request is a good fit for cobalt.
+        before you start, please read the "what fits" section of
+        the [contributing guide](https://github.com/AntoanBG3/wizard-cobalt/blob/main/CONTRIBUTING.md#what-fits) to make sure your request is a good fit.
   - type: input
     id: service-name
     attributes:
@@ -27,7 +27,7 @@ body:
     attributes:
       label: link samples
       description: |
-        list of links that cobalt should recognize.
+        list of links that should be recognized.
         could be regular video link, shared video link, mobile video link, shortened link, etc.
       render: shell
     validations:

@@ -252,6 +252,7 @@ browserTest("errors wrap on narrow screens and Help fits and restores focus", as
     await waitStatus(page, "That video isn't available. It may be private, deleted or region locked. [youtube]");
     assert.equal(await page.getByRole("status").evaluate(el => el.scrollWidth <= el.clientWidth), true);
     await page.setViewportSize({ width: 568, height: 240 });
+    assert.equal(await page.locator("#server").textContent(), "Version fixture");
     const help = page.getByRole("button", { name: "Help" });
     await help.click();
     const dialog = page.getByRole("dialog");
