@@ -7,12 +7,12 @@
     "type": "module",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/imputnet/cobalt.git"
+        "url": "git+https://github.com/AntoanBG3/wizard-cobalt.git"
     },
     "author": "imput",
     "license": "AGPL-3.0",
     "bugs": {
-        "url": "https://github.com/imputnet/cobalt/issues"
+        "url": "https://github.com/AntoanBG3/wizard-cobalt/issues"
     },
-    "homepage": "https://github.com/imputnet/cobalt#readme"
+    "homepage": "https://github.com/AntoanBG3/wizard-cobalt#readme"
 }

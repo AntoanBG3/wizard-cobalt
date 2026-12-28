@@ -1,11 +1,11 @@
-# Fork notes
+# Technical notes
 
-Technical overview of the `main` branch of [AntoanBG3/wizard-cobalt](https://github.com/AntoanBG3/wizard-cobalt), a maintained fork of [imputnet/cobalt](https://github.com/imputnet/cobalt). The branch carries all fork changes directly in the repository. Nothing is merged from upstream automatically.
+How [wizard-cobalt](https://github.com/AntoanBG3/wizard-cobalt) is put together. It is based on [cobalt](https://github.com/imputnet/cobalt) by imput, called upstream below, but is developed separately. Nothing is merged from upstream automatically.
 
 ## Layout
 
-- `api/`, `docs/`, `packages/` — cobalt source with fork changes committed directly alongside upstream code (extractor fixes, audio formats, trimming, captions, security hardening, and related tests).
-- `wizard/page/` — lightweight Windows 98 web client styled with [98.css](https://github.com/jdan/98.css) (MIT) that talks directly to a cobalt API instance (Turnstile sessions, tunnels, pickers, direct-download toggle, and YouTube transcripts).
+- `api/`, `docs/`, `packages/` — the API, which comes from cobalt, with this project's changes committed directly alongside the original code (extractor fixes, audio formats, trimming, captions, security hardening, and related tests).
+- `wizard/page/` — lightweight Windows 98 web client styled with [98.css](https://github.com/jdan/98.css) (MIT) that talks directly to the API (Turnstile sessions, tunnels, pickers, direct-download toggle, and YouTube transcripts).
 - `wizard/page.Dockerfile`, `wizard/nginx.conf.template`, `wizard/40-wizard-config.sh` — Nginx container packaging `page/`, content-hashing `app.js` and `style.css` at build time, and generating `config.js` plus a strict CSP from `API_URL` at container startup.
 - `wizard/tests/` — Offline API and real-FFmpeg fixture suite (`api.test.mjs`), log and daily totals suite (`logging.test.mjs`), plus Chromium/WebKit Playwright smoke tests (`page.test.cjs`).
 - `.github/workflows/wizard.yml` — Test, image publish, and deploy workflow.
@@ -16,8 +16,8 @@ See the root [README](../README.md) for the complete feature list, API extension
 
 - Extractor and stream fixes live directly in `api/src/processing/services/`, `api/src/stream/`, and `api/src/security/`.
 - Caption and transcript support is implemented in `api/src/processing/helpers/captions.js`, `api/src/processing/helpers/caption-formats.js`, and `api/src/stream/captions.js`, with formats documented in `docs/api.md`.
-- Fork-specific API options (`audioFormat`, `downloadMode`, `captionFormat`, `captionLanguage`, `clipStart`, `clipEnd`) are validated in `api/src/processing/schema.js`.
-- Offline regression tests for the fork live in `api/test/` alongside upstream tests.
+- API options added here (`audioFormat`, `downloadMode`, `captionFormat`, `captionLanguage`, `clipStart`, `clipEnd`) are validated in `api/src/processing/schema.js`.
+- Offline regression tests live in `api/test/` alongside the ones from cobalt.
 
 ## Logs and Daily Totals
 
@@ -50,7 +50,7 @@ A push to `main` skips step 2 when a pull request's run passed in the last 3 day
 
 | Image | Contents | Tags |
 |---|---|---|
-| `ghcr.io/antoanbg3/wizard-cobalt-api` | Cobalt API from this repository | `wizard`, `<version>-<sha7>` |
+| `ghcr.io/antoanbg3/wizard-cobalt-api` | API from this repository | `wizard`, `<version>-<sha7>` |
 | `ghcr.io/antoanbg3/wizard-cobalt-page` | `wizard/page/` on `nginx:1.30-alpine` | `wizard`, `<sha>` (full 40-char SHA) |
 
 Both images include Docker `HEALTHCHECK` definitions. Nginx omits successful local health checks (`User-Agent: wizard-healthcheck`) from the access log. After publishing, a `deploy` job runs on the self-hosted `wizard` runner to roll out `cobalt-api` and `cobalt-web`, tagging the previous images under `rollback/cobalt-{api,web}:pre-*`, verifying `127.0.0.1:9021/` and `https://dl.peychev.uk/`, and rolling back automatically on failure.
@@ -110,4 +110,4 @@ If `playwright-core` is installed outside this repository, point `NODE_PATH` at 
 
 ## License
 
-cobalt source and fork modifications are licensed under [AGPL-3.0](../LICENSE). `98.css` is MIT-licensed.
+The code from cobalt and the changes made here are licensed under [AGPL-3.0](../LICENSE). `98.css` is MIT-licensed.

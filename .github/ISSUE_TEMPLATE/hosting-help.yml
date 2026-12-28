@@ -1,5 +1,5 @@
 name: instance hosting help
-description: ask any question regarding cobalt instance hosting
+description: ask a question about hosting your own wizard-cobalt instance
 labels: ["instance hosting help"]
 body:
   - type: textarea
@@ -17,5 +17,5 @@ body:
       label: your instance configuration
       description: |
         if applicable, add or describe your instance configuration (e.g. compose file) or any changes you made to it.
-        please **do not share senstive information** such as secret keys or the contents of your cookies file!
+        please **do not share sensitive information** such as secret keys or the contents of your cookies file!
       render: shell

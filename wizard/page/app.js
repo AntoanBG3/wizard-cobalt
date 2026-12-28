@@ -1,6 +1,6 @@
 "use strict";
 
-// Win98-style front end for a cobalt API instance.
+// Win98-style front end for the API.
 // The API origin comes from config.js, written at container start.
 
 const API = (window.WIZARD_CONFIG && window.WIZARD_CONFIG.apiUrl || "").replace(/\/+$/, "");
@@ -27,7 +27,7 @@ let session = null; // { token, exp } with exp as a unix timestamp
 let busy = false;
 
 const MESSAGES = {
-    "error.api.link.invalid": "That doesn't look like a link cobalt can read.",
+    "error.api.link.invalid": "That doesn't look like a link this page can read.",
     "error.api.link.unsupported": "This site or link type isn't supported.",
     "error.api.service.unsupported": "This site isn't supported.",
     "error.api.service.disabled": "Downloads from this site are turned off on this server.",
@@ -122,7 +122,7 @@ const fetchJSON = async (path, options = {}, timeout = 10000) => {
 const getMetadata = () => {
     metadataRequest ??= fetchJSON("/").then(({ cobalt }) => {
         if (!cobalt?.version) throw apiError("error.api.bad_response");
-        $("server").textContent = `cobalt ${cobalt.version}`;
+        $("server").textContent = `Version ${cobalt.version}`;
         return cobalt;
     }).catch(error => {
         metadataRequest = null;

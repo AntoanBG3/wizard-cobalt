@@ -1,13 +1,11 @@
-# how to protect your cobalt instance
+# how to protect your instance
 if you keep getting a ton of unknown traffic that hurts the performance of your instance, then it might be a good idea to enable bot protection.
 
-> [!NOTE]
-> this tutorial will work reliably on the latest official version of cobalt 10.
-we can't promise full compatibility with anything else.
+this tutorial is adapted from [cobalt's guide](https://github.com/imputnet/cobalt/blob/main/docs/protect-an-instance.md).
 
 ## configure cloudflare turnstile
 turnstile is a free, safe, and privacy-respecting alternative to captcha.
-cobalt uses it automatically to weed out bots and automated scripts.
+the api uses it automatically to weed out bots and automated scripts.
 your instance doesn't have to be proxied by cloudflare to use turnstile.
 all you need is a free cloudflare account to get started.
 
@@ -32,15 +30,14 @@ cloudflare dashboard interface might change over time, but basics should stay th
     </p>
 </div>
 
-4. enter the widget name (can be anything, such as "cobalt")
+4. enter the widget name (can be anything)
 <div align="left">
     <p>
         <img src="images/protect-an-instance/name.png" width="450" />
     </p>
 </div>
 
-5. add cobalt frontend domains you want the widget to work with, you can change this list later at any time
-    - if you want to use your processing instance with [cobalt.tools](https://cobalt.tools/) frontend, then add `cobalt.tools` to the list
+5. add the domain of your web page, such as `dl.example.com`. you can change this list later at any time
 <div align="left">
     <p>
         <img src="images/protect-an-instance/domain.png" width="450" />
@@ -85,7 +82,7 @@ environment:
     TURNSTILE_SITEKEY: "2x00000000000000000000BB" # use your key
     TURNSTILE_SECRET: "2x0000000000000000000000000000000AA" # use your key
 ```
-3. generate a `JWT_SECRET`. we recommend using an alphanumeric collection with a length of at least 64 characters.
+3. generate a `JWT_SECRET`. use an alphanumeric string with a length of at least 64 characters.
 this string will be used as salt for all JWT keys.
 
     you can generate a random secret with `pnpm -r token:jwt` or use any other that you like.
@@ -166,7 +163,7 @@ type KeyFileContents = Record<
 ```
 
 where *`UUIDv4String`* is a stringified version of a UUIDv4 identifier.
-- **name** is a field for your own reference, it is not used by cobalt anywhere.
+- **name** is a field for your own reference, it is not used by the api anywhere.
 
 - **`limit`** specifies how many requests the API key can make during the window specified in the `RATELIMIT_WINDOW` env.
     - when omitted, the limit specified in `RATELIMIT_MAX` will be used.
@@ -186,7 +183,7 @@ where *`UUIDv4String`* is a stringified version of a UUIDv4 identifier.
     - when omitted, the key will use the global list of supported services.
 
 - if both `ips` and `userAgents` are set, the tokens will be limited by both parameters.
-- if cobalt detects any problem with your key file, it will be ignored and a warning will be printed to the console.
+- if the api detects any problem with your key file, it will be ignored and a warning will be printed to the console.
 
 an example key file could look like this:
 ```json
