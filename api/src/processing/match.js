@@ -136,7 +136,12 @@ export default async function({ host, patternMatch, params, authType, requestId 
                 break;
 
             case "bilibili":
-                r = await bilibili(patternMatch);
+                r = await bilibili({
+                    ...patternMatch,
+                    quality: params.videoQuality,
+                    isAudioOnly,
+                    dispatcher,
+                });
                 break;
 
             case "youtube":
