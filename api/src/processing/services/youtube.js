@@ -67,9 +67,20 @@ const clientsWithNoCipher = [
     'YTSTUDIO_ANDROID', 'YTMUSIC_ANDROID'
 ];
 
+// the media links of most other clients are refused with 403 or need a potoken.
+// this one also has every resolution, hls playlists and subtitles
+const defaultClient = 'VISIONOS';
+
+// made-for-kids videos are not available to the default client
+const fallbackClient = 'IOS';
+
+// youtube refuses the media links of some anonymous sessions, so if
+// that happens, we have to start over with another one
+const maxSessionAttempts = 4;
+
 const videoQualities = [144, 240, 360, 480, 720, 1080, 1440, 2160, 4320];
 
-const cloneInnertube = async (customFetch, useSession) => {
+const cloneInnertube = async (customFetch, useSession, newSession) => {
     const shouldRefreshPlayer = lastRefreshedAt + PLAYER_REFRESH_PERIOD < new Date();
 
     const rawCookie = getCookie('youtube');
@@ -82,7 +93,7 @@ const cloneInnertube = async (customFetch, useSession) => {
         throw "no_session_tokens";
     }
 
-    if (!innertube || shouldRefreshPlayer) {
+    if (!innertube || shouldRefreshPlayer || newSession) {
         let player_id;
         if (env.ytPlayerIds) {
             player_id = env.ytPlayerIds[
@@ -116,6 +127,17 @@ const cloneInnertube = async (customFetch, useSession) => {
 
     const yt = new Innertube(session);
     return yt;
+}
+
+const isMediaRefused = async (info, dispatcher) => {
+    const url = info.streaming_data?.adaptive_formats?.find(f => f.has_audio && f.url)?.url;
+    if (!url) return false;
+
+    return fetch(url, {
+        method: "HEAD",
+        dispatcher,
+        signal: AbortSignal.timeout(5000)
+    }).then(r => r.status === 403).catch(() => false);
 }
 
 const getHlsVariants = async (hlsManifest, dispatcher, signal) => {
@@ -275,15 +297,15 @@ export default async function (o) {
     const quality = o.quality === "max" ? 9000 : Number(o.quality);
 
     let useHLS = o.youtubeHLS;
-    let innertubeClient = o.innertubeClient || env.customInnertubeClient || "IOS";
+    let innertubeClient = o.innertubeClient || env.customInnertubeClient || defaultClient;
 
-    // HLS playlists from the iOS client don't contain the av1 video format.
+    // HLS playlists don't contain the av1 video format.
     if (useHLS && o.codec === "av1") {
         useHLS = false;
     }
 
     if (useHLS) {
-        innertubeClient = "IOS";
+        innertubeClient = defaultClient;
     }
 
     // iOS client doesn't have adaptive formats of resolution >1080p,
@@ -300,9 +322,9 @@ export default async function (o) {
             )
         );
 
-    // we can get subtitles reliably only from the iOS client
+    // we can get subtitles reliably only from the default client
     if (o.subtitleLang || o.isCaptionOnly) {
-        innertubeClient = "IOS";
+        innertubeClient = defaultClient;
         useSession = false;
     }
 
@@ -310,62 +332,83 @@ export default async function (o) {
         innertubeClient = env.ytSessionInnertubeClient || "WEB_EMBEDDED";
     }
 
-    let yt;
-    try {
-        yt = await cloneInnertube(
-            (input, init) => {
-                const url = typeof input === 'string'
-                          ? new URL(input)
-                          : input instanceof URL
-                            ? input
-                            : new URL(input.url);
+    const loadInfo = async (client, newSession) => {
+        let yt;
+        try {
+            yt = await cloneInnertube(
+                (input, init) => {
+                    const url = typeof input === 'string'
+                              ? new URL(input)
+                              : input instanceof URL
+                                ? input
+                                : new URL(input.url);
 
-                const request = new Request(
-                    url,
-                    input instanceof Platform.shim.Request
-                    ? input : undefined
-                );
+                    const request = new Request(
+                        url,
+                        input instanceof Platform.shim.Request
+                        ? input : undefined
+                    );
 
-                return fetch(request, {
-                    ...init,
-                    dispatcher: o.dispatcher
-                });
-            },
-            useSession
-        );
-    } catch (e) {
-        if (e === "no_session_tokens") {
-            return { error: "youtube.no_session_tokens" };
-        } else if (e.message?.endsWith("decipher algorithm")) {
-            return { error: "youtube.decipher" }
-        } else if (e.message?.includes("refresh access token")) {
-            return { error: "youtube.token_expired" }
-        } else throw e;
-    }
-
-    let info;
-    try {
-        info = await yt.getBasicInfo(o.id, { client: innertubeClient });
-    } catch (e) {
-        if (e?.info) {
-            let errorInfo;
-            try { errorInfo = JSON.parse(e?.info); } catch {}
-
-            if (errorInfo?.reason === "This video is private") {
-                return { error: "content.video.private" };
-            }
-            if (["INVALID_ARGUMENT", "UNAUTHENTICATED"].includes(errorInfo?.error?.status)) {
-                return { error: "youtube.api_error" };
-            }
+                    return fetch(request, {
+                        ...init,
+                        dispatcher: o.dispatcher
+                    });
+                },
+                useSession,
+                newSession
+            );
+        } catch (e) {
+            if (e === "no_session_tokens") {
+                return { error: "youtube.no_session_tokens" };
+            } else if (e.message?.endsWith("decipher algorithm")) {
+                return { error: "youtube.decipher" }
+            } else if (e.message?.includes("refresh access token")) {
+                return { error: "youtube.token_expired" }
+            } else throw e;
         }
 
-        if (e?.message === "This video is unavailable") {
-            return { error: "content.video.unavailable" };
-        }
+        try {
+            return { info: await yt.getBasicInfo(o.id, { client }) };
+        } catch (e) {
+            if (e?.info) {
+                let errorInfo;
+                try { errorInfo = JSON.parse(e?.info); } catch {}
 
-        return { error: "fetch.fail" };
+                if (errorInfo?.reason === "This video is private") {
+                    return { error: "content.video.private" };
+                }
+                if (["INVALID_ARGUMENT", "UNAUTHENTICATED"].includes(errorInfo?.error?.status)) {
+                    return { error: "youtube.api_error" };
+                }
+            }
+
+            if (e?.message === "This video is unavailable") {
+                return { error: "content.video.unavailable" };
+            }
+
+            return { error: "fetch.fail" };
+        }
     }
 
+    let { info, error } = await loadInfo(innertubeClient);
+
+    if (innertubeClient === defaultClient && info?.playability_status?.status === "UNPLAYABLE") {
+        const fallback = await loadInfo(fallbackClient);
+        if (fallback.info?.playability_status?.status === "OK") {
+            info = fallback.info;
+            innertubeClient = fallbackClient;
+        }
+    }
+
+    // captions don't need a working media link
+    for (let attempt = 1; info && !o.isCaptionOnly && await isMediaRefused(info, o.dispatcher); attempt++) {
+        if (innertubeClient !== defaultClient || attempt >= maxSessionAttempts) {
+            return { error: "fetch.fail" };
+        }
+        ({ info, error } = await loadInfo(innertubeClient, true));
+    }
+
+    if (error) return { error };
     if (!info) return { error: "fetch.fail" };
 
     const playability = info.playability_status;

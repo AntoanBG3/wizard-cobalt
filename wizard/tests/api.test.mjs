@@ -383,7 +383,7 @@ before(async () => {
 
     Innertube.create = async () => ({ session: { context: { client: {} } } });
     Innertube.prototype.getBasicInfo = async (id, { client }) => {
-        assert.equal(client, "IOS");
+        assert.equal(client, "VISIONOS");
         const webmSize = readFileSync(join(aac, "audio.webm")).length;
         const mp4Size = readFileSync(join(aac, "clip.mp4")).length;
         return {

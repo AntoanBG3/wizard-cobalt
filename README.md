@@ -80,7 +80,7 @@ For local-only testing without Cloudflare Turnstile, omit `TURNSTILE_SITEKEY`, `
 - **Threads**: Supports `threads.com` and `threads.net` videos, photos, GIFs, and carousels.
 - **TikTok**: Supports `tt.site` short links, allowlists `"tiktok"` in `cookies.json` for age-restricted posts on self-hosted instances, and selects the highest-bitrate matching stream.
 - **Twitch**: Adds Twitch VOD and Highlight (`/videos/:id`) HLS extraction (respecting `DURATION_LIMIT`) and parameterizes GraphQL clip queries.
-- **YouTube**: Adds YouTube Clips (`/clip/:clipId`), standalone transcripts (`txt`/`srt`), thumbnail downloads, and opt-in `CUSTOM_INNERTUBE_CLIENT=VISIONOS`.
+- **YouTube**: Adds YouTube Clips (`/clip/:clipId`), standalone transcripts (`txt`/`srt`), and thumbnail downloads. Uses the `VISIONOS` client by default, with a new session when YouTube refuses a download.
 - **Vimeo**: Falls back to `player.vimeo.com/video/:id/config`, selects HLS CDN hosts dynamically, and guards empty stream arrays.
 - **Pinterest**: Ranks `/originals/` URLs ahead of lower-resolution thumbnails and guards null responses.
 - **Dailymotion**: Rejects audio-only requests on silent video-only HLS streams instead of returning 0-byte files.

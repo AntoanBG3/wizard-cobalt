@@ -63,7 +63,7 @@ this document is not final and will expand over time. feel free to improve it!
 ### service-specific vars
 | name                             | value example            |
 |:---------------------------------|:-------------------------|
-| CUSTOM_INNERTUBE_CLIENT          | `IOS`                    |
+| CUSTOM_INNERTUBE_CLIENT          | `VISIONOS`               |
 | YOUTUBE_SESSION_SERVER           | `http://localhost:8080/` |
 | YOUTUBE_SESSION_INNERTUBE_CLIENT | `WEB_EMBEDDED`           |
 | YOUTUBE_ALLOW_BETTER_AUDIO       | `1`                      |
@@ -260,7 +260,7 @@ the value is a number, either `0` or `1`.
 ### CUSTOM_INNERTUBE_CLIENT
 innertube client that will be used instead of the default one.
 
-`VISIONOS` is available as an alternative for videos whose media URLs are rejected with the default client. It does not work for every video (for example, made-for-kids videos). The default remains `IOS`.
+The default is `VISIONOS`. It is not allowed to play some videos (for example, made-for-kids videos), so cobalt tries `IOS` for them. YouTube refuses the downloads of most videos with `IOS`.
 
 the value is a string.
 
