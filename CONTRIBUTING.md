@@ -18,7 +18,9 @@ A fix that also applies to the original cobalt is worth offering [there](https:/
 
 - Branch from `main` and open the pull request against `main`.
 - Keep a pull request to one change, and rebase on `main` instead of merging it into your branch.
-- Write commit titles that say what changes for the user, such as `Fix TikTok and OK audio and muted downloads`. Explain the reason in the body when it isn't obvious.
+- Name branches `type/short-kebab-case`, such as `fix/tiktok-audio`.
+- Write commit and pull request titles as `type(scope): summary`. Say what changes for the user, such as `fix: restore TikTok and OK audio and muted downloads`. The type is `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore` or `revert`. Leave the scope out unless one component fits. Explain the reason in the body when it isn't obvious.
+- Commits brought in from cobalt keep their original titles.
 - Add or update an offline test when you change how the API behaves. Tests live in `api/test/` and `wizard/tests/`; [wizard/README.md](wizard/README.md#local-verification) shows how to run them.
 - Every pull request runs the API, FFmpeg and browser tests. They have to pass before it is merged.
 
