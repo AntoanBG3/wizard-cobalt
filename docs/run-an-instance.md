@@ -18,7 +18,7 @@ To stop the stack, run `docker compose down`. To update, run `git pull --ff-only
 
 1. Copy [public-compose.yaml](public-compose.yaml) to a separate directory as `compose.yaml`. This example builds from GitHub and includes the rate and concurrency limits. Replace both occurrences of `dl-api.example.com` and the page host `dl.example.com`.
 2. Create a [Turnstile widget](protect-an-instance.md) for the page host. Set `TURNSTILE_SITEKEY`, `TURNSTILE_SECRET` and `JWT_SECRET` in a private `.env` next to the file. Generate a separate JWT secret with `openssl rand -hex 32`. Keep secrets out of Git.
-3. Run `docker compose up -d --build --wait`. Route the HTTPS page host to `127.0.0.1:8080` and the HTTPS API host to `127.0.0.1:9000`. Preserve the host header and pass the original scheme in `X-Forwarded-Proto`. Allow long streaming responses on the API host.
+3. Run `docker compose up -d --build --wait`. Route the HTTPS page host to `127.0.0.1:8080` and the HTTPS API host to `127.0.0.1:9000`. Preserve the host header and pass the original scheme in `X-Forwarded-Proto`. On the API host, have the trusted proxy set `X-Forwarded-For` to the client address so the API can apply per-visitor limits. Allow long streaming responses.
 4. Open the page, check that the status changes to **Ready**, then try a permitted post. Use [API keys](protect-an-instance.md) for automated clients. CORS alone does not authenticate a client.
 
 Review [rate limits and logs](api-env-variables.md#capacity-limits-and-logs) before sharing the address. To update a remote build, run `docker compose build --pull && docker compose up -d --wait`.

@@ -54,7 +54,7 @@ Open [localhost:8091](http://localhost:8091/). When the status bar says **Ready*
   <img src="docs/images/download.gif" width="650" alt="Opening a four-image post, saving the second postcard, then choosing YouTube transcript and downloading an SRT file in the demo">
 </p>
 
-The recording uses the [demo’s sample post](https://antoanbg3.github.io/wizard-cobalt/). On your server, **Refresh list** gets new links if a [gallery](docs/images/picker.png) expires. If a direct download opens a player, clear **Download directly from the source** and try again.
+The recording uses the [demo’s sample post](https://antoanbg3.github.io/wizard-cobalt/). On your server, **Refresh list** gets new links if a [gallery](docs/images/picker.png) expires. If a direct download opens a player, clear **Download directly from the source when available** and try again.
 
 ## Self-hosting
 

@@ -16,7 +16,8 @@ Start with a link to a public post you have permission to save. On the [demo](ht
 
 ## When a download stalls
 
-- **Starting…** stays on screen. Open the API address in the same browser. Check both copies of `API_URL` and the page origin in `CORS_URL`.
+- **Can't reach the server.** Open the API address in the same browser. Check both copies of `API_URL` and match `CORS_URL` to the page origin exactly. For example, `localhost` and `127.0.0.1` are different hosts.
+- **Starting...** stays on screen. Check that JavaScript is enabled and the page script loaded. A slow API request should show a timeout after ten seconds.
 - **The browser opens the media.** Clear the direct download checkbox and retry. Direct mode lets your browser contact the source site when possible. The default routes the file through your server.
 - **A link expired.** Press Download again or refresh the gallery. Save the original post URL if you need to come back later.
 

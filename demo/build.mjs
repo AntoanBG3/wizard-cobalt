@@ -7,6 +7,11 @@ mkdirSync(out);
 const copy = (src, dest) => copyFileSync(src, join(out, dest));
 const page = 'wizard/page/';
 const css = 'demo/node_modules/98.css/';
+const version = JSON.parse(readFileSync(css + 'package.json', 'utf8')).version;
+const pageVersion = readFileSync('wizard/page.Dockerfile', 'utf8').match(/98\.css@([\d.]+)/)?.[1];
+if (version !== pageVersion) {
+    throw Error('Match the demo version of 98.css to wizard/page.Dockerfile');
+}
 for (const name of ['style.css', 'icon.svg', 'downloader.png']) copy(page + name, name);
 for (const name of ['98.css', 'ms_sans_serif.woff2', 'ms_sans_serif_bold.woff2',
     'ms_sans_serif.woff', 'ms_sans_serif_bold.woff']) copy(css + 'dist/' + name, name);
@@ -45,9 +50,13 @@ const html = readFileSync(page + 'index.html', 'utf8')
     </header>`)
     .replace(/Paste a link from [^<]+/, 'Sample post')
     .replace('id="url"', 'id="url" disabled')
+    .replace(/placeholder="[^"]+"/, 'value="https://example.org/postcards"')
     .replace('id="paste-button"', 'id="paste-button" hidden')
     .replace('id="direct-options"', 'id="direct-options" hidden');
-if (!html.includes('connect-src') || !html.includes('Sample post')) throw Error('Check the page template');
+if (!html.includes('connect-src') || !html.includes('Sample post') ||
+    !html.includes('value="https://example.org/postcards"')) {
+    throw Error('Check the page template');
+}
 writeFileSync(join(out, 'index.html'), html);
 // Scope the sample transport to the unmodified client. The demo has no network API.
 const client = readFileSync(page + 'app.js', 'utf8');

@@ -303,7 +303,7 @@ the value is a string: `never` (default), `key`, or `always`:
 | `GLOBAL_RATELIMIT_MAX` | `0` (disabled) | Max total non-API-key `POST /` requests across all IPs per window |
 | `GLOBAL_TUNNEL_RATELIMIT_WINDOW` | `60` | Global `GET /tunnel` rate-limit window in seconds |
 | `GLOBAL_TUNNEL_RATELIMIT_MAX` | `0` (disabled) | Max total `GET /tunnel` requests across all IPs per window |
-| `MAX_CONCURRENT_TRANSCODES` | `0` (unlimited) | Max simultaneous FFmpeg merge/remux/audio/gif tunnels (`503` when full) |
+| `MAX_CONCURRENT_TRANSCODES` | `0` (unlimited) | Max simultaneous FFmpeg merge/remux/mute/audio/gif tunnels (`503` when full) |
 | `ACCESS_LOG` | `0` | Set to `1` for structured access and failure logs with HMAC-hashed client IP tags |
 | `DAILY_TOTALS` | `1` | Set to `0` to turn off the [anonymous daily totals](../wizard/README.md#logs-and-daily-totals) |
 | `DAILY_TOTALS_FILE` | none | Also keep the daily totals in this JSON file |
