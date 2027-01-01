@@ -75,6 +75,28 @@ test("the built page revalidates HTML and serves fingerprinted assets", async ()
     await config.body.cancel();
 });
 
+test("chat previews use the page origin and exclude the submitted URL", async () => {
+    const { host, origin } = new URL(pageURL);
+    for (const [headers, expected] of [[{}, origin], [{ "X-Forwarded-Proto": "https" }, "https://" + host]]) {
+        const res = await fetch(new URL("/?url=https://example.com/private", pageURL), { headers });
+        const head = (await res.text()).split("</head>")[0];
+        assert.doesNotMatch(head, /example.com|private/);
+        assert.match(head, /name="robots" content="noindex, nofollow"/);
+        assert.match(head, /name="description" content="Paste a link/);
+        assert.match(head, /property="og:title" content="Downloader"/);
+        assert.match(head, /property="og:description" content="Paste a link/);
+        assert.match(head, /name="twitter:card" content="summary_large_image"/);
+        assert.ok(head.includes(`property="og:url" content="${expected}/"`));
+        assert.ok(head.includes(`property="og:image" content="${expected}/downloader.png"`));
+    }
+    const image = await fetch(new URL("/downloader.png", pageURL));
+    assert.equal(image.headers.get("content-type"), "image/png");
+    assert.equal(image.headers.get("cache-control"), "public, max-age=86400");
+    const png = Buffer.from(await image.arrayBuffer());
+    assert.equal(png.readUInt32BE(16), 1200);
+    assert.equal(png.readUInt32BE(20), 630);
+});
+
 browserTest("a file handoff leaves the form and its recovery link in place", async (page, context) => {
     let transferStatus = 502;
     respond = (req, res) => {
