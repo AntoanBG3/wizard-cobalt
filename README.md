@@ -1,193 +1,78 @@
-# wizard-cobalt
+<p align="center">
+  <img src="wizard/page/icon.svg" width="80" height="80" alt="Downloader icon">
+</p>
 
-Self-hosted media downloader API with a lightweight Windows 98 web page.
+<h1 align="center">wizard-cobalt</h1>
 
-**Based on [cobalt](https://github.com/imputnet/cobalt) by [imput](https://github.com/imputnet).** Most of the API is their work. This is a separate project that started from their code and has since gone its own way. It is not cobalt, and it is not affiliated with or endorsed by imput.
+<p align="center">
+  <strong>Self-hosted media downloader</strong><br>
+  Save a photo from a carousel, a video without sound or a transcript with timestamps.
+</p>
 
-[![wizard images](https://github.com/AntoanBG3/wizard-cobalt/actions/workflows/wizard.yml/badge.svg)](https://github.com/AntoanBG3/wizard-cobalt/actions/workflows/wizard.yml)
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+<p align="center">
+  <a href="https://github.com/AntoanBG3/wizard-cobalt/actions/workflows/wizard.yml"><img alt="API and browser checks" src="https://github.com/AntoanBG3/wizard-cobalt/actions/workflows/wizard.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="AGPL-3.0 licence" src="https://img.shields.io/badge/license-AGPL--3.0-008080"></a>
+  <a href="compose.yaml"><img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-000080"></a>
+</p>
 
-It is developed on its own: changes from cobalt are picked by hand, not merged automatically. Every change to `main` runs offline API and FFmpeg regression tests alongside Playwright Chromium and WebKit smoke tests, and publishes verified Docker images to GitHub Container Registry.
+<p align="center">
+  <a href="https://antoanbg3.github.io/wizard-cobalt/"><strong>Try the live demo</strong></a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#downloader-in-action">Screenshots</a> ·
+  <a href="#self-hosting">Hosting</a> ·
+  <a href="#documentation">Docs</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/downloader.png" width="724" alt="Downloader in a Windows 98 window, set to save a YouTube transcript as timed SRT subtitles">
+</p>
+
+Paste a public post into **Downloader** and choose what to keep. The Windows 98 page runs in your browser. A separate API on your server finds the media and streams the result.
+
+- **Photos and video** · Leave Automatic selected. If a post has several items, pick the ones you want by thumbnail.
+- **Sound** · Save just the audio in its best available format or as MP3. Choose Video without sound for a silent clip.
+- **Captions** · Save existing YouTube captions as plain text for reading or as an SRT file for a video player.
+- **Scripts** · Use the [JSON API](docs/usage.md#request-a-clip) to trim a clip, choose a caption language or fetch a thumbnail.
+
+[Try the demo](https://antoanbg3.github.io/wizard-cobalt/) with four original postcards, a short clip and sample captions. It runs the same page with bundled files. Use your own server to download from outside links.
 
 ## Quickstart
 
-### Docker Compose
+With Git and Docker Compose installed, build the page and API from source.
 
-Save this as `docker-compose.yml` to run the API and lightweight Windows 98 page together. Docker builds both images from this repository:
-
-```yaml
-services:
-  cobalt-api:
-    image: wizard-cobalt-api
-    build:
-      context: https://github.com/AntoanBG3/wizard-cobalt.git#main
-      args:
-        BUILDKIT_CONTEXT_KEEP_GIT_DIR: "1"
-    container_name: cobalt-api
-    init: true
-    read_only: true
-    restart: unless-stopped
-    environment:
-      API_URL: https://dl-api.example.com/
-      CORS_WILDCARD: "0"
-      CORS_URL: https://dl.example.com
-      TURNSTILE_SITEKEY: ${TURNSTILE_SITEKEY}
-      TURNSTILE_SECRET: ${TURNSTILE_SECRET}
-      JWT_SECRET: ${JWT_SECRET}
-      JWT_EXPIRY: "900"
-      RATELIMIT_WINDOW: "60"
-      RATELIMIT_MAX: "8"
-      SESSION_RATELIMIT_WINDOW: "60"
-      SESSION_RATELIMIT_MAX: "4"
-      TUNNEL_RATELIMIT_WINDOW: "60"
-      TUNNEL_RATELIMIT_MAX: "30"
-      GLOBAL_RATELIMIT_WINDOW: "60"
-      GLOBAL_RATELIMIT_MAX: "20"
-      GLOBAL_TUNNEL_RATELIMIT_WINDOW: "60"
-      GLOBAL_TUNNEL_RATELIMIT_MAX: "60"
-      MAX_CONCURRENT_TRANSCODES: "4"
-      ACCESS_LOG: "1"
-    ports:
-      - "127.0.0.1:9000:9000"
-
-  cobalt-page:
-    image: wizard-cobalt-page
-    build:
-      context: https://github.com/AntoanBG3/wizard-cobalt.git#main
-      dockerfile: wizard/page.Dockerfile
-    container_name: cobalt-page
-    restart: unless-stopped
-    environment:
-      API_URL: https://dl-api.example.com/
-    depends_on:
-      - cobalt-api
-    ports:
-      - "127.0.0.1:8080:80"
+```sh
+git clone --depth 1 https://github.com/AntoanBG3/wizard-cobalt.git
+cd wizard-cobalt
+docker compose up -d --build --wait
 ```
 
-```bash
-docker compose up -d
-```
+Open [localhost:8091](http://localhost:8091/). When the status bar says **Ready**, paste a link you have permission to save and press **Download**. If the browser waits for another click, choose **Save file**.
 
-The first start builds the images, which takes a few minutes. To update later, run `docker compose build --pull && docker compose up -d`.
+## Downloader in action
 
-For local-only testing without Cloudflare Turnstile, omit `TURNSTILE_SITEKEY`, `TURNSTILE_SECRET`, and `JWT_SECRET`, set `CORS_WILDCARD: "1"`, and set `API_URL` to `http://localhost:9000/` in both services. The page is then at `http://localhost:8080/`.
+<p align="center">
+  <img src="docs/images/download.gif" width="650" alt="Opening a four-image post, saving the second postcard, then choosing YouTube transcript and downloading an SRT file in the demo">
+</p>
 
-## What Differs From cobalt
+The recording uses the [demo’s sample post](https://antoanbg3.github.io/wizard-cobalt/). On your server, **Refresh list** gets new links if a [gallery](docs/images/picker.png) expires. If a direct download opens a player, clear **Download directly from the source** and try again.
 
-### Extractor Fixes and Additional Sources
+## Self-hosting
 
-- **Reddit**: Stops sending an invalid `Authorization: undefined` header when unauthenticated, forwards `dispatcher` to `fetch`, unwraps crossposts, adds `DASH_AUDIO_64.mp4` audio fallback, and supports single images and multi-image galleries (`picker`).
-- **Instagram**: Falls back to web/GraphQL endpoints when the mobile API rejects cookie sessions, reads stories and highlights from their own pages instead of a GraphQL query whose ID expires, selects maximum-resolution photo candidates (`width * height`), supports Highlights (`/stories/highlights/:id` and `/s/:token` share links), and downloads profile pictures (`/:username`, `/_u/:username`) upgraded to full HD via user info API when authenticated with HTML fallbacks when logged out.
-- **Threads**: Supports `threads.com` and `threads.net` videos, photos, GIFs, and carousels.
-- **TikTok**: Supports `tt.site` short links, allowlists `"tiktok"` in `cookies.json` for age-restricted posts on self-hosted instances, and selects the highest-bitrate matching stream.
-- **Twitch**: Adds Twitch VOD and Highlight (`/videos/:id`) HLS extraction (respecting `DURATION_LIMIT`) and parameterizes GraphQL clip queries.
-- **YouTube**: Adds YouTube Clips (`/clip/:clipId`), standalone transcripts (`txt`/`srt`), and thumbnail downloads. Uses the `VISIONOS` client by default, with a new session when YouTube refuses a download.
-- **Vimeo**: Falls back to `player.vimeo.com/video/:id/config`, selects HLS CDN hosts dynamically, and guards empty stream arrays.
-- **Pinterest**: Ranks `/originals/` URLs ahead of lower-resolution thumbnails and guards null responses.
-- **Dailymotion**: Rejects audio-only requests on silent video-only HLS streams instead of returning 0-byte files.
-- **Facebook, Tumblr, Bluesky, SoundCloud, Loom**: Supports Facebook photo permalinks and null-quality link handling, Tumblr carousels via `picker`, silent Bluesky videos, AAC-only SoundCloud tracks streamed as M4A, and Loom audio downloads.
+The [local stack](compose.yaml) listens on loopback. The browser connects to the API at [localhost:9000](http://localhost:9000/). Use **localhost** for both addresses so the browser origin matches the API configuration.
 
-### Audio Formats, Modes, and Trimming
-
-- **Lossless Opus remuxing**: `audioFormat: "opus"` on YouTube remuxes native WebM Opus (such as itag 251) into an Ogg Opus container (`-c:a copy -f opus`) without re-encoding or serving raw `.webm` files.
-- **Native M4A and lossless FLAC**: Adds `audioFormat: "m4a"` (copying native AAC without re-encoding on YouTube) and `audioFormat: "flac"` (lossless FLAC output).
-- **YouTube transcripts and thumbnails**: Adds `downloadMode: "captions"` (`captionFormat: "txt" | "srt"`, optional `captionLanguage`) and `downloadMode: "thumbnail"` (highest-resolution available thumbnail).
-- **Universal timestamp trimming**: Accepts optional `clipStart` and `clipEnd` (seconds, `0`–`86400`) on `POST /` to trim audio or video server-side with FFmpeg.
-
-### Security Hardening and Streaming Reliability
-
-- **Rate-limit and auth fixes**: Stringifies session rate-limit `Buffer` keys so each IP gets its own counter in the in-memory store, parses `JWT_EXPIRY` strictly as integer seconds (rejecting string `exp`), and normalizes IPv4-mapped IPv6 addresses (`::ffff:x.x.x.x`) in API-key IP allowlists.
-- **Global capacity protection**: Adds optional global API and tunnel rate limits (`GLOBAL_RATELIMIT_*`, `GLOBAL_TUNNEL_RATELIMIT_*`), a server-wide FFmpeg concurrency limit (`MAX_CONCURRENT_TRANSCODES`, returning `503`), and privacy-preserving HMAC-hashed IP access logs (`ACCESS_LOG=1`).
-- **Faster, safer tunnels**: Bounds HLS size probes to 1-byte ranges, starts FFmpeg output streaming before slow probes finish, reports empty media tunnels as errors, and cleans up subtitle tunnel handles on completion or disconnect.
-
-### Lightweight Win98 Web Client (`cobalt-page`)
-
-The `wizard-cobalt-page` image serves a static [98.css](https://github.com/jdan/98.css) downloader page on Nginx in place of cobalt's Svelte frontend. At container startup, `40-wizard-config.sh` writes `API_URL` into `config.js` and generates a strict `Content-Security-Policy` header locked to that API origin and Cloudflare Turnstile.
-
-## API Extensions
-
-The API keeps cobalt's `POST /` schema, so its clients still work, and adds the following options. [docs/api.md](docs/api.md) documents the whole API.
-
-| Field | Values / Type | Default | Description |
-|---|---|---|---|
-| `audioFormat` | `best \| mp3 \| ogg \| wav \| opus \| m4a \| flac` | `"mp3"` | Adds native `m4a` and lossless `flac` (plus lossless WebM->Ogg `opus` remux on YouTube) |
-| `downloadMode` | `auto \| audio \| mute \| captions \| thumbnail` | `"auto"` | Adds YouTube transcript (`captions`) and thumbnail (`thumbnail`) modes |
-| `captionFormat` | `txt \| srt` | `"txt"` | Output format when `downloadMode` is `"captions"` |
-| `captionLanguage` | ISO 639-1 string | auto | Preferred YouTube caption track language |
-| `clipStart` | `number` (`0`–`86400`) | — | Start timestamp in seconds for FFmpeg trimming |
-| `clipEnd` | `number` (`0`–`86400`) | — | End timestamp in seconds (`clipEnd > clipStart`) |
-
-### Examples
-
-Download a trimmed 30-second FLAC clip from YouTube:
-
-```bash
-curl -X POST https://dl-api.example.com/ \
-  -H "Accept: application/json" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-    "downloadMode": "audio",
-    "audioFormat": "flac",
-    "clipStart": 42,
-    "clipEnd": 72
-  }'
-```
-
-Download an SRT transcript or the highest-resolution YouTube thumbnail:
-
-```bash
-# Transcript (.srt)
-curl -X POST https://dl-api.example.com/ \
-  -H "Accept: application/json" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-    "downloadMode": "captions",
-    "captionFormat": "srt",
-    "captionLanguage": "en"
-  }'
-
-# Thumbnail (.jpg)
-curl -X POST https://dl-api.example.com/ \
-  -H "Accept: application/json" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-    "downloadMode": "thumbnail"
-  }'
-```
-
-## Additional Environment Variables
-
-In addition to the variables inherited from cobalt in [docs/api-env-variables.md](docs/api-env-variables.md), the API image supports:
-
-| Variable | Default | Description |
-|---|---|---|
-| `GLOBAL_RATELIMIT_WINDOW` | `60` | Global `POST /` rate-limit window in seconds |
-| `GLOBAL_RATELIMIT_MAX` | `0` (disabled) | Max total non-API-key `POST /` requests across all IPs per window |
-| `GLOBAL_TUNNEL_RATELIMIT_WINDOW` | `60` | Global `GET /tunnel` rate-limit window in seconds |
-| `GLOBAL_TUNNEL_RATELIMIT_MAX` | `0` (disabled) | Max total `GET /tunnel` requests across all IPs per window |
-| `MAX_CONCURRENT_TRANSCODES` | `0` (unlimited) | Max simultaneous FFmpeg merge/remux/audio/gif tunnels (`503` when full) |
-| `ACCESS_LOG` | `0` | Set to `1` for structured access and failure logs with HMAC-hashed client IP tags |
-| `DAILY_TOTALS` | `1` | Set to `0` to turn off the [anonymous daily totals](wizard/README.md#logs-and-daily-totals) |
-| `DAILY_TOTALS_FILE` | none | Also keep the daily totals in this JSON file |
+For access from another device, follow the [hosting guide](docs/run-an-instance.md). It covers HTTPS, bot protection and the two public addresses. External sites can change or restrict which posts work.
 
 ## Documentation
 
-- [wizard/README.md](wizard/README.md) — Architecture, taking changes from cobalt, local tests, CI deploy, and rollback guide
-- [docs/api.md](docs/api.md) — HTTP API specification
-- [docs/api-env-variables.md](docs/api-env-variables.md) — API environment variables inherited from cobalt
-- [docs/run-an-instance.md](docs/run-an-instance.md) — Self-hosting guide
-- [docs/protect-an-instance.md](docs/protect-an-instance.md) — Protecting an instance with Turnstile and API keys
-- [CONTRIBUTING.md](CONTRIBUTING.md) — Reporting problems and opening pull requests
+| Guide | What you’ll find |
+| --- | --- |
+| [Using Downloader](docs/usage.md) | Modes, the gallery, troubleshooting and API examples |
+| [Hosting](docs/run-an-instance.md) | Docker, updates, [Turnstile and API keys](docs/protect-an-instance.md) |
+| [HTTP API](docs/api.md) | Requests, response types, sessions and download links |
+| [Configuration](docs/api-env-variables.md) | Allowed origins, rate limits, FFmpeg capacity and logs |
+| [Development](wizard/README.md) | Changes from cobalt, local tests, deployment and [demo builds](demo/README.md) |
+| [Contributing](CONTRIBUTING.md) | How to report a problem or propose a change |
 
-## Ethics
+## Credits and licence
 
-This project makes saving publicly accessible media convenient and takes no liability for what users download or redistribute. It does not cache downloaded media and works only with free, publicly accessible content.
-
-## Credits and License
-
-The API comes from [cobalt](https://github.com/imputnet/cobalt), © imput and contributors, licensed under [AGPL-3.0](LICENSE). The changes made here are published in this repository under the same license, and the git history keeps the original authors.
-The `98.css` stylesheet bundled in `cobalt-page` is licensed under the MIT License.
+Based on [cobalt](https://github.com/imputnet/cobalt) by [imput](https://github.com/imputnet) and contributors, who wrote most of the API. This is an independent project with no affiliation with or endorsement from imput. Both the original API and the changes here use the [AGPL-3.0 licence](LICENSE). The page uses [98.css](https://github.com/jdan/98.css) under the MIT licence.

@@ -10,7 +10,7 @@ How [wizard-cobalt](https://github.com/AntoanBG3/wizard-cobalt) is put together.
 - `wizard/tests/` — Offline API and real-FFmpeg fixture suite (`api.test.mjs`), log and daily totals suite (`logging.test.mjs`), plus Chromium/WebKit Playwright smoke tests (`page.test.cjs`).
 - `.github/workflows/wizard.yml` — Test, image publish, and deploy workflow.
 
-See the root [README](../README.md) for the complete feature list, API extensions, and environment variables.
+See [API examples](../docs/usage.md#request-a-clip) and [environment variables](../docs/api-env-variables.md).
 
 ### Implementation notes
 
@@ -18,6 +18,38 @@ See the root [README](../README.md) for the complete feature list, API extension
 - Caption and transcript support is implemented in `api/src/processing/helpers/captions.js`, `api/src/processing/helpers/caption-formats.js`, and `api/src/stream/captions.js`, with formats documented in `docs/api.md`.
 - API options added here (`audioFormat`, `downloadMode`, `captionFormat`, `captionLanguage`, `clipStart`, `clipEnd`) are validated in `api/src/processing/schema.js`.
 - Offline regression tests live in `api/test/` alongside the ones from cobalt.
+
+## What Differs From cobalt
+
+### Extractor Fixes and Additional Sources
+
+- **Reddit**: Stops sending an invalid `Authorization: undefined` header when unauthenticated, forwards `dispatcher` to `fetch`, unwraps crossposts, adds `DASH_AUDIO_64.mp4` audio fallback, and supports single images and multi-image galleries (`picker`).
+- **Instagram**: Falls back to web/GraphQL endpoints when the mobile API rejects cookie sessions, reads stories and highlights from their own pages instead of a GraphQL query whose ID expires, selects maximum-resolution photo candidates (`width * height`), supports Highlights (`/stories/highlights/:id` and `/s/:token` share links), and downloads profile pictures (`/:username`, `/_u/:username`) upgraded to full HD via user info API when authenticated with HTML fallbacks when logged out.
+- **Threads**: Supports `threads.com` and `threads.net` videos, photos, GIFs, and carousels.
+- **TikTok**: Supports `tt.site` short links, allowlists `"tiktok"` in `cookies.json` for age-restricted posts on self-hosted instances, and selects the highest-bitrate matching stream.
+- **Twitch**: Adds Twitch VOD and Highlight (`/videos/:id`) HLS extraction (respecting `DURATION_LIMIT`) and parameterizes GraphQL clip queries.
+- **YouTube**: Adds YouTube Clips (`/clip/:clipId`), standalone transcripts (`txt`/`srt`), and thumbnail downloads. Uses the `VISIONOS` client by default, with a new session when YouTube refuses a download.
+- **Vimeo**: Falls back to `player.vimeo.com/video/:id/config`, selects HLS CDN hosts dynamically, and guards empty stream arrays.
+- **Pinterest**: Ranks `/originals/` URLs ahead of lower-resolution thumbnails and guards null responses.
+- **Dailymotion**: Rejects audio-only requests on silent video-only HLS streams instead of returning 0-byte files.
+- **Facebook, Tumblr, Bluesky, SoundCloud, Loom**: Supports Facebook photo permalinks and null-quality link handling, Tumblr carousels via `picker`, silent Bluesky videos, AAC-only SoundCloud tracks streamed as M4A, and Loom audio downloads.
+
+### Audio Formats, Modes, and Trimming
+
+- **Lossless Opus remuxing**: `audioFormat: "opus"` on YouTube remuxes native WebM Opus (such as itag 251) into an Ogg Opus container (`-c:a copy -f opus`) without re-encoding or serving raw `.webm` files.
+- **Native M4A and lossless FLAC**: Adds `audioFormat: "m4a"` (copying native AAC without re-encoding on YouTube) and `audioFormat: "flac"` (lossless FLAC output).
+- **YouTube transcripts and thumbnails**: Adds `downloadMode: "captions"` (`captionFormat: "txt" | "srt"`, optional `captionLanguage`) and `downloadMode: "thumbnail"` (highest-resolution available thumbnail).
+- **Universal timestamp trimming**: Accepts optional `clipStart` and `clipEnd` (seconds, `0`–`86400`) on `POST /` to trim audio or video server-side with FFmpeg.
+
+### Security Hardening and Streaming Reliability
+
+- **Rate-limit and auth fixes**: Stringifies session rate-limit `Buffer` keys so each IP gets its own counter in the in-memory store, parses `JWT_EXPIRY` strictly as integer seconds (rejecting string `exp`), and normalizes IPv4-mapped IPv6 addresses (`::ffff:x.x.x.x`) in API-key IP allowlists.
+- **Global capacity protection**: Adds optional global API and tunnel rate limits (`GLOBAL_RATELIMIT_*`, `GLOBAL_TUNNEL_RATELIMIT_*`), a server-wide FFmpeg concurrency limit (`MAX_CONCURRENT_TRANSCODES`, returning `503`), and privacy-preserving HMAC-hashed IP access logs (`ACCESS_LOG=1`).
+- **Faster, safer tunnels**: Bounds HLS size probes to 1-byte ranges, starts FFmpeg output streaming before slow probes finish, reports empty media tunnels as errors, and cleans up subtitle tunnel handles on completion or disconnect.
+
+### Lightweight Win98 Web Client (`cobalt-page`)
+
+The `wizard-cobalt-page` image serves a static [98.css](https://github.com/jdan/98.css) downloader page on Nginx in place of cobalt's Svelte frontend. At container startup, `40-wizard-config.sh` writes `API_URL` into `config.js` and generates a strict `Content-Security-Policy` header locked to that API origin and Cloudflare Turnstile.
 
 ## Logs and Daily Totals
 

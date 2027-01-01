@@ -1,62 +1,32 @@
-# how to run an instance
-this tutorial will help you run your own instance of the wizard-cobalt api. it is adapted from [cobalt's guide](https://github.com/imputnet/cobalt/blob/main/docs/run-an-instance.md). to run the web page as well, use the compose file in the [README](/README.md#quickstart).
+# Hosting Downloader
 
-if your instance is public-facing, you should also [protect it from abuse](/docs/protect-an-instance.md) using turnstile or api keys or both.
+The [quickstart](../README.md#quickstart) builds two containers. The page serves HTML, JavaScript and CSS. The API resolves posts and runs FFmpeg. The browser talks to both, so a Docker service name such as `api` cannot serve as the public API address.
 
-## using docker compose (recommended)
-docker builds the image from this repository. you need to have `docker` and `docker-compose` installed and configured.
+## Local use
 
-if you need help with installing docker, you can find more information here:
-- [how to install docker](https://docs.docker.com/engine/install/)
-- [how to install docker compose](https://docs.docker.com/compose/install/)
+Run `docker compose ps` in the checkout to check both services. If you change ports in [compose.yaml](../compose.yaml), update the browser addresses too.
 
-## how to run it with docker:
-1. create a folder for the config file, something like this:
-    ```sh
-    mkdir wizard-cobalt
-    ```
+| Setting | Local value | Purpose |
+| --- | --- | --- |
+| Both services’ `API_URL` | `http://localhost:9000/` | The page sends requests here and the API builds download links here |
+| API `CORS_URL` | `http://localhost:8091` | Exact page origin, without a trailing slash |
+| API `CORS_WILDCARD` | `0` | Restrict browser requests to that origin |
 
-2. go to that folder, and create a docker compose config file:
-    ```sh
-    cd wizard-cobalt && nano docker-compose.yml
-    ```
-    this example uses `nano`, but any other text editor works.
+To stop the stack, run `docker compose down`. To update, run `git pull --ff-only` and repeat `docker compose up -d --build --wait`.
 
-3. copy and paste the [sample config from here](examples/docker-compose.example.yml) and edit it to your needs.
-    make sure to replace default URLs with your own or the api won't work correctly.
+## Public access
 
-4. finally, start the container (from the same folder). the first start builds the image, which takes a few minutes:
-    ```sh
-    docker compose up -d
-    ```
+1. Copy [public-compose.yaml](public-compose.yaml) to a separate directory as `compose.yaml`. This example builds from GitHub and includes the rate and concurrency limits. Replace both occurrences of `dl-api.example.com` and the page host `dl.example.com`.
+2. Create a [Turnstile widget](protect-an-instance.md) for the page host. Set `TURNSTILE_SITEKEY`, `TURNSTILE_SECRET` and `JWT_SECRET` in a private `.env` next to the file. Generate a separate JWT secret with `openssl rand -hex 32`. Keep secrets out of Git.
+3. Run `docker compose up -d --build --wait`. Route the HTTPS page host to `127.0.0.1:8080` and the HTTPS API host to `127.0.0.1:9000`. Preserve the host header and pass the original scheme in `X-Forwarded-Proto`. Allow long streaming responses on the API host.
+4. Open the page, check that the status changes to **Ready**, then try a permitted post. Use [API keys](protect-an-instance.md) for automated clients. CORS alone does not authenticate a client.
 
-if you want your instance to support services that require authentication to view public content, create `cookies.json` file in the same directory as `docker-compose.yml`. example cookies file [can be found here](examples/cookies.example.json).
+Review [rate limits and logs](api-env-variables.md#capacity-limits-and-logs) before sharing the address. To update a remote build, run `docker compose build --pull && docker compose up -d --wait`.
 
-to update later, run `docker compose build --pull && docker compose up -d`.
+## API only
 
-it's highly recommended to use a reverse proxy (such as nginx) if you want your instance to face the public internet. look up tutorials online.
+Start just the local API with `docker compose up -d --build api`. For a separate deployment, see the [API Compose example](examples/docker-compose.example.yml) and [optional cookies format](examples/cookies.example.json). Keep cookies private.
 
-## run the api outside of docker (useful for local development)
-requirements:
-- node.js >= 20
-- git
-- pnpm
+For development without Docker, use Git, Node.js 24 and the pnpm version in [package.json](../package.json). From the repository root, run `pnpm install --frozen-lockfile`, then `cd api` and `API_URL=http://localhost:9000/ pnpm start`.
 
-1. clone the repo: `git clone https://github.com/AntoanBG3/wizard-cobalt.git`.
-2. go to api directory: `cd wizard-cobalt/api`.
-3. install dependencies: `pnpm install`.
-4. create `.env` file in the same directory.
-5. add needed environment variables to `.env` file. only `API_URL` is required.
-    - if you don't know what api url to use for local development, use `http://localhost:9000/`.
-6. start the api: `pnpm start`.
-
-### ubuntu 22.04 workaround
-`nscd` needs to be installed and running so that the `ffmpeg-static` binary can resolve DNS ([cobalt#101](https://github.com/imputnet/cobalt/issues/101#issuecomment-1494822258)):
-
-```bash
-sudo apt install nscd
-sudo service nscd start
-```
-
-## list of environment variables
-[this section has moved](/docs/api-env-variables.md) to a dedicated document that is way easier to understand and maintain. go check it out!
+Adapted from [cobalt’s hosting guide](https://github.com/imputnet/cobalt/blob/main/docs/run-an-instance.md).
