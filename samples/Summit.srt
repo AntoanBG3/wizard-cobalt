@@ -1,0 +1,7 @@
+1
+00:00:00,000 --> 00:00:02,000
+Clouds drift over the ridge.
+
+2
+00:00:02,000 --> 00:00:04,000
+The valley falls into shadow.

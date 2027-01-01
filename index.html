@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>wizard-cobalt · Downloader demo</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <meta name="referrer" content="no-referrer">
+    <meta name="description" content="Pick a postcard, save a silent video or download timed subtitles in a Windows 98 interface.">
+    <link rel="canonical" href="https://antoanbg3.github.io/wizard-cobalt/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="wizard-cobalt · Downloader demo">
+    <meta property="og:description" content="Pick a postcard, save a silent video or download timed subtitles in a Windows 98 interface.">
+    <meta property="og:url" content="https://antoanbg3.github.io/wizard-cobalt/">
+    <meta property="og:image" content="https://antoanbg3.github.io/wizard-cobalt/downloader.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Downloader with a filmstrip, download arrow and musical note">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="98.css">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="demo.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <header>
+        <strong>Downloader demo</strong> · <a href="https://github.com/AntoanBG3/wizard-cobalt">View on GitHub</a>
+        <p>Press Download to pick a postcard. Switch modes for wind audio, a silent clip or captions. Only sample files are available.</p>
+        <noscript>Enable JavaScript to try the demo.</noscript>
+    </header>
+    <main class="window" id="main-window">
+        <div class="title-bar">
+            <div class="title-bar-text">
+                <img src="icon.svg" alt="" width="16" height="16">
+                Downloader
+            </div>
+            <div class="title-bar-controls">
+                <button aria-label="Help" id="help-button" type="button"></button>
+            </div>
+        </div>
+        <div class="window-body">
+            <form id="form" autocomplete="off">
+                <div class="field-row-stacked">
+                    <label for="url">Sample post</label>
+                    <input id="url" disabled type="url" inputmode="url" required
+                           placeholder="https://www.instagram.com/reel/..." spellcheck="false">
+                </div>
+
+                <fieldset id="modes">
+                    <legend>Download mode</legend>
+                    <div class="field-row">
+                        <input id="mode-auto" type="radio" name="mode" value="auto" checked>
+                        <label for="mode-auto">Automatic (photos and videos)</label>
+                    </div>
+                    <div class="field-row">
+                        <input id="mode-audio" type="radio" name="mode" value="audio">
+                        <label for="mode-audio">Audio only</label>
+                    </div>
+                    <div class="field-row">
+                        <input id="mode-mute" type="radio" name="mode" value="mute">
+                        <label for="mode-mute">Video without sound</label>
+                    </div>
+                    <div class="field-row">
+                        <input id="mode-captions" type="radio" name="mode" value="captions">
+                        <label for="mode-captions">YouTube transcript</label>
+                    </div>
+                    <div class="field-row" id="caption-options" hidden>
+                        <label for="caption-format">Format</label>
+                        <select id="caption-format" disabled>
+                            <option value="txt">Plain text (.txt)</option>
+                            <option value="srt">Subtitles with timestamps (.srt)</option>
+                        </select>
+                    </div>
+                    <div class="field-row" id="audio-options" hidden>
+                        <label for="audio-format">Format</label>
+                        <select id="audio-format" disabled>
+                            <option value="best">Best available (format varies)</option>
+                            <option value="mp3">MP3</option>
+                        </select>
+                    </div>
+                    <div class="field-row" id="direct-options" hidden>
+                        <input id="direct-download" type="checkbox">
+                        <label for="direct-download">Download directly from the source when available</label>
+                    </div>
+                </fieldset>
+
+                <section class="buttons">
+                    <a id="save-file" hidden>Save file</a>
+                    <button type="button" id="paste-button" hidden>Paste</button>
+                    <button type="submit" id="go-button" class="default">Download</button>
+                </section>
+            </form>
+
+            <section id="picker" aria-labelledby="picker-title" hidden>
+                <p id="picker-title" tabindex="-1">This post has several items. Pick what to save:</p>
+                <ul class="tree-view" id="picker-list"></ul>
+                <section class="buttons">
+                    <a id="picker-audio" hidden>Save audio</a>
+                    <button type="button" id="picker-refresh">Refresh list</button>
+                    <button type="button" id="picker-close">Close</button>
+                </section>
+            </section>
+
+            <div id="turnstile-widget"></div>
+        </div>
+        <div class="status-bar">
+            <p class="status-bar-field" id="status" role="status">Starting...</p>
+            <p class="status-bar-field" id="server">wizard</p>
+        </div>
+    </main>
+
+    <dialog class="window" id="help-window" aria-labelledby="help-title">
+        <div class="title-bar">
+            <div class="title-bar-text" id="help-title">Help</div>
+            <div class="title-bar-controls">
+                <button aria-label="Close" id="help-close" type="button"></button>
+            </div>
+        </div>
+        <div class="window-body">
+            <p>Paste a link to a post and press Download. If the download does not start, select Save file.</p>
+            <p>For posts with several files, pick what to save. If a link expires, select Refresh list.</p>
+            <p>Direct downloads connect your browser to the source. If a link fails or opens a player, turn off direct downloads and try again.</p>
+            <p>YouTube transcript saves existing captions as plain text or timed subtitles.</p>
+            <p>Only save content you have the rights to.</p>
+            <p>Based on <a href="https://github.com/imputnet/cobalt" target="_blank" rel="noopener">cobalt</a> by imput (AGPL-3.0) &middot; <a href="https://github.com/AntoanBG3/wizard-cobalt/tree/main/wizard" target="_blank" rel="noopener">source</a>.</p>
+            <section class="buttons">
+                <button type="button" id="help-ok">OK</button>
+            </section>
+        </div>
+    </dialog>
+</body>
+</html>
