@@ -3,7 +3,20 @@ map $uri $downloader_cache_control {
     / "no-cache";
     /index.html "no-cache";
     /config.js "no-store";
+    /downloader.png "public, max-age=86400";
     "~^/(app\.[0-9a-f]{12}\.js|style\.[0-9a-f]{12}\.css)$" "public, max-age=31536000, immutable";
+}
+
+# Chat clients need absolute URLs on the public page host, including behind a TLS proxy.
+map $http_x_forwarded_proto $page_scheme {
+    default $scheme;
+    https https;
+}
+
+# Only substitute hostnames and ports that are safe inside a quoted HTML attribute.
+map $http_host $page_origin {
+    default "";
+    "~*^([a-z0-9.-]+|[[][0-9a-f:]+[]])(:[0-9]+)?$" $page_scheme://$http_host;
 }
 
 log_format wizard_main '$remote_addr - $remote_user [$time_local] "$request" '
@@ -26,6 +39,11 @@ server {
     add_header Referrer-Policy "no-referrer" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Cache-Control $downloader_cache_control;
+
+    location = /index.html {
+        sub_filter 'content="/' 'content="$page_origin/';
+        sub_filter_once off;
+    }
 
     location / {
         try_files $uri $uri/ =404;
