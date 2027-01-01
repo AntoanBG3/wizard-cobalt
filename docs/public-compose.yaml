@@ -1,0 +1,43 @@
+services:
+  cobalt-api:
+    build:
+      context: https://github.com/AntoanBG3/wizard-cobalt.git#main
+      args:
+        BUILDKIT_CONTEXT_KEEP_GIT_DIR: "1"
+    init: true
+    read_only: true
+    restart: unless-stopped
+    environment:
+      API_URL: https://dl-api.example.com/
+      CORS_WILDCARD: "0"
+      CORS_URL: https://dl.example.com
+      TURNSTILE_SITEKEY: ${TURNSTILE_SITEKEY:?Set TURNSTILE_SITEKEY}
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:?Set TURNSTILE_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      JWT_EXPIRY: "900"
+      RATELIMIT_WINDOW: "60"
+      RATELIMIT_MAX: "8"
+      SESSION_RATELIMIT_WINDOW: "60"
+      SESSION_RATELIMIT_MAX: "4"
+      TUNNEL_RATELIMIT_WINDOW: "60"
+      TUNNEL_RATELIMIT_MAX: "30"
+      GLOBAL_RATELIMIT_WINDOW: "60"
+      GLOBAL_RATELIMIT_MAX: "20"
+      GLOBAL_TUNNEL_RATELIMIT_WINDOW: "60"
+      GLOBAL_TUNNEL_RATELIMIT_MAX: "60"
+      MAX_CONCURRENT_TRANSCODES: "4"
+      ACCESS_LOG: "1"
+    ports:
+      - "127.0.0.1:9000:9000"
+
+  cobalt-page:
+    build:
+      context: https://github.com/AntoanBG3/wizard-cobalt.git#main
+      dockerfile: wizard/page.Dockerfile
+    restart: unless-stopped
+    environment:
+      API_URL: https://dl-api.example.com/
+    depends_on:
+      - cobalt-api
+    ports:
+      - "127.0.0.1:8080:80"

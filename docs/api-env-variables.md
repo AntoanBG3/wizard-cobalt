@@ -1,5 +1,5 @@
 # api environment variables
-these are the variables inherited from [cobalt](https://github.com/imputnet/cobalt). the ones added by this project are in the [README](/README.md#additional-environment-variables).
+these are the variables inherited from [cobalt](https://github.com/imputnet/cobalt). See also [capacity limits and logs](#capacity-limits-and-logs).
 
 you can customize your processing instance's behavior using these environment variables. all of them but `API_URL` are optional.
 this document is not final and will expand over time. feel free to improve it!
@@ -293,3 +293,17 @@ the value is a string: `never` (default), `key`, or `always`:
 - when the var is not defined or set to `never`, `youtubeHLS` in POST requests will be ignored.
 - when set to `key`, only requests from api-key clients will be able to use `youtubeHLS` in POST requests.
 - when set to `always`, all requests will be able to use `youtubeHLS` in POST requests.
+
+
+## Capacity limits and logs
+
+| Variable | Default | Description |
+|---|---|---|
+| `GLOBAL_RATELIMIT_WINDOW` | `60` | Global `POST /` rate-limit window in seconds |
+| `GLOBAL_RATELIMIT_MAX` | `0` (disabled) | Max total non-API-key `POST /` requests across all IPs per window |
+| `GLOBAL_TUNNEL_RATELIMIT_WINDOW` | `60` | Global `GET /tunnel` rate-limit window in seconds |
+| `GLOBAL_TUNNEL_RATELIMIT_MAX` | `0` (disabled) | Max total `GET /tunnel` requests across all IPs per window |
+| `MAX_CONCURRENT_TRANSCODES` | `0` (unlimited) | Max simultaneous FFmpeg merge/remux/mute/audio/gif tunnels (`503` when full) |
+| `ACCESS_LOG` | `0` | Set to `1` for structured access and failure logs with HMAC-hashed client IP tags |
+| `DAILY_TOTALS` | `1` | Set to `0` to turn off the [anonymous daily totals](../wizard/README.md#logs-and-daily-totals) |
+| `DAILY_TOTALS_FILE` | none | Also keep the daily totals in this JSON file |

@@ -1,0 +1,23 @@
+services:
+  api:
+    build: .
+    init: true
+    read_only: true
+    ports:
+      - "127.0.0.1:9000:9000"
+    environment:
+      API_URL: http://localhost:9000/
+      CORS_WILDCARD: "0"
+      CORS_URL: http://localhost:8091
+      MAX_CONCURRENT_TRANSCODES: "2"
+
+  page:
+    build:
+      context: .
+      dockerfile: wizard/page.Dockerfile
+    ports:
+      - "127.0.0.1:8091:80"
+    environment:
+      API_URL: http://localhost:9000/
+    depends_on:
+      - api
