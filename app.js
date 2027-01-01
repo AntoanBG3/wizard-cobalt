@@ -26,7 +26,11 @@ function updatePost() {
     document.getElementById('save-file').hidden = true;
     document.getElementById('status').textContent = 'Ready';
 }
-window.addEventListener('pageshow', updatePost);
+// The client handles URL fragments at startup. Set the sample after that, before load.
+document.addEventListener('DOMContentLoaded', updatePost);
+window.addEventListener('pageshow', event => {
+    if (event.persisted) updatePost();
+});
 document.addEventListener('change', updatePost);
 document.addEventListener('click', event => {
     const link = event.target.closest('a');
